@@ -1,0 +1,144 @@
+// @vitest-environment happy-dom
+
+import { h, render } from 'preact';
+import { act } from 'preact/test-utils';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { User } from 'firebase/auth';
+import type { FirestorePlace } from '../../domain/firestore-model';
+
+const firebaseMocks = vi.hoisted(() => ({
+  observeUser: vi.fn(),
+  isApprovedEditor: vi.fn(),
+  listEditorPlaces: vi.fn(),
+  savePlace: vi.fn(),
+}));
+
+vi.mock('../../firebase/auth', () => ({
+  observeUser: firebaseMocks.observeUser,
+  signInWithGoogle: vi.fn(),
+  signOutUser: vi.fn(),
+}));
+
+vi.mock('../../firebase/places', () => ({
+  isApprovedEditor: firebaseMocks.isApprovedEditor,
+  listEditorPlaces: firebaseMocks.listEditorPlaces,
+  savePlace: firebaseMocks.savePlace,
+}));
+
+import ManageApp from './ManageApp';
+
+const editor = { uid: 'approved-editor', email: 'editor@example.com' } as User;
+
+const place: FirestorePlace = {
+  id: 'men-tenten',
+  fictional: false,
+  name: 'Men Tenten',
+  description: 'A focused ramen counter.',
+  status: 'want-to-visit',
+  addedAt: '2026-07-17',
+  location: {
+    address: '1 Ramen Street',
+    city: 'Tel Aviv',
+    latitude: 32.0853,
+    longitude: 34.7818,
+    mapUrl: 'https://maps.google.com/?q=men-tenten',
+  },
+  links: {},
+  priceRange: '$$',
+  currency: 'ILS',
+  ramenStyles: [],
+  dietaryOptions: [],
+  tags: [],
+  coverImage: {
+    src: '/images/places/unvisited/placeholder.svg',
+    alt: 'A bowl of ramen',
+  },
+  gallery: [],
+  visits: [],
+  archived: false,
+};
+
+function buttonWithText(container: HTMLElement, text: string): HTMLButtonElement {
+  const button = [...container.querySelectorAll<HTMLButtonElement>('button')]
+    .find(({ textContent }) => textContent?.includes(text));
+  if (!button) throw new Error(`Could not find the ${text} button.`);
+  return button;
+}
+
+async function renderSignedInEditor(): Promise<HTMLElement> {
+  const container = document.createElement('div');
+  document.body.append(container);
+
+  await act(async () => {
+    render(h(ManageApp), container);
+  });
+  for (let tick = 0; tick < 4; tick += 1) {
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });
+  }
+  await act(async () => {
+    buttonWithText(container, place.name).click();
+    await Promise.resolve();
+  });
+
+  return container;
+}
+
+describe('ManageApp mobile editor', () => {
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', vi.fn().mockReturnValue({
+      matches: true,
+      media: '(max-width: 699px)',
+      onchange: null,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    }));
+    firebaseMocks.observeUser.mockImplementation((onChange: (user: User | null) => void) => {
+      onChange(editor);
+      return () => undefined;
+    });
+    firebaseMocks.isApprovedEditor.mockResolvedValue(true);
+    firebaseMocks.listEditorPlaces.mockResolvedValue([place]);
+    firebaseMocks.savePlace.mockImplementation(async (candidate: FirestorePlace) => ({
+      ...candidate,
+      updatedAt: '2026-07-17T12:00:00.000Z',
+    }));
+  });
+
+  afterEach(() => {
+    document.body.innerHTML = '';
+    vi.clearAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('saves the active mobile section even when a required control in a CSS-hidden section is invalid', async () => {
+    const container = await renderSignedInEditor();
+    const form = container.querySelector<HTMLFormElement>('form.manage-editor');
+    const nameInput = [...container.querySelectorAll<HTMLLabelElement>('label.manage-field')]
+      .find((field) => field.querySelector('span')?.textContent === 'Name')
+      ?.querySelector<HTMLInputElement>('input');
+    const basicsPanel = container.querySelector<HTMLElement>('[data-manage-section="basics"]');
+    const classificationPanel = container.querySelector<HTMLElement>('[data-manage-section="classification"]');
+    const classificationButton = container.querySelector<HTMLButtonElement>('[aria-controls="manage-section-classification"]');
+
+    expect(form).not.toBeNull();
+    expect(nameInput).not.toBeNull();
+    if (!classificationButton) throw new Error('Could not find the Classification section button.');
+    await act(() => classificationButton.click());
+    expect(basicsPanel?.className).not.toContain('is-active');
+    expect(classificationPanel?.className).toContain('is-active');
+
+    // On a phone, the inactive basics panel is `display: none`; native validation must not let it block this save.
+    nameInput?.setCustomValidity('A stale validation error from the hidden panel.');
+    expect(form?.checkValidity()).toBe(true);
+
+    await act(async () => {
+      buttonWithText(container, 'Save place').click();
+      await Promise.resolve();
+    });
+
+    expect(firebaseMocks.savePlace).toHaveBeenCalledOnce();
+  });
+});

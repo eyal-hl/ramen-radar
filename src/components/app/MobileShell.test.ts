@@ -30,6 +30,53 @@ describe('mobile application shell', () => {
     expect(html).toContain('aria-current="page"');
   });
 
+  it('does not cancel a plain primary-nav link click', async () => {
+    const container = document.createElement('div');
+    const onNavigate = vi.fn();
+    document.body.append(container);
+
+    await act(() => render(h(MobilePrimaryNav, {
+      activeView: 'list',
+      base: '/ramen-radar',
+      onNavigate,
+      onQuickAdd: vi.fn(),
+    }), container));
+    const mapLink = [...container.querySelectorAll<HTMLAnchorElement>('a')].find(({ textContent }) => textContent === 'Map');
+    if (!mapLink) throw new Error('Expected the Map primary-nav link');
+
+    const click = new MouseEvent('click', { bubbles: true, button: 0, cancelable: true });
+    let navigationAllowed = false;
+    await act(() => { navigationAllowed = mapLink.dispatchEvent(click); });
+
+    expect(click.defaultPrevented).toBe(false);
+    expect(navigationAllowed).toBe(true);
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
+  it('leaves Ctrl- and Command-modified primary-nav clicks to the browser', async () => {
+    const container = document.createElement('div');
+    const onNavigate = vi.fn();
+    document.body.append(container);
+
+    await act(() => render(h(MobilePrimaryNav, {
+      activeView: 'list',
+      base: '/ramen-radar',
+      onNavigate,
+      onQuickAdd: vi.fn(),
+    }), container));
+    const mapLink = [...container.querySelectorAll<HTMLAnchorElement>('a')].find(({ textContent }) => textContent === 'Map');
+    if (!mapLink) throw new Error('Expected the Map primary-nav link');
+
+    for (const modifiers of [{ ctrlKey: true }, { metaKey: true }]) {
+      const click = new MouseEvent('click', { bubbles: true, button: 0, cancelable: true, ...modifiers });
+      let navigationAllowed = false;
+      await act(() => { navigationAllowed = mapLink.dispatchEvent(click); });
+      expect(click.defaultPrevented).toBe(false);
+      expect(navigationAllowed).toBe(true);
+    }
+    expect(onNavigate).not.toHaveBeenCalled();
+  });
+
   it('offers focused quick actions that retain the Pages base path', () => {
     const html = renderToString(h(QuickAddSheet, { base: '/ramen-radar', onClose: vi.fn() }));
 
