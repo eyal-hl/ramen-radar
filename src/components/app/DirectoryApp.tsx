@@ -6,6 +6,7 @@ import { toMapPlace } from '../../domain/map';
 import { sortPlaceCards, toPlaceCard, type SortMode } from '../../domain/places';
 import { placeDetailUrl, type DirectoryView } from '../../domain/urls';
 import { loadPublicPlaces } from '../../data/source';
+import { responsiveImageSources } from '../../media/image-delivery';
 import type { MapController } from '../../scripts/map-view';
 import { LoadState, ScoreBadge, StatusChip } from './PlaceBits';
 import { MobilePrimaryNav, QuickAddSheet } from './MobileShell';
@@ -29,6 +30,14 @@ function initialView(): DirectoryView {
   return value === 'map' || value === 'journal' ? value : 'list';
 }
 
+function directorySearch(filters: DirectoryFilters, sort: SortMode, view: DirectoryView): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(filters)) if (value && value !== 0) params.set(key, String(value));
+  if (sort !== 'rating') params.set('sort', sort);
+  if (view !== 'list') params.set('view', view);
+  return params.toString();
+}
+
 function DirectoryMap({ places, visibleIds }: { places: ReturnType<typeof toMapPlace>[]; visibleIds: string[] }) {
   const element = useRef<HTMLDivElement>(null);
   const controller = useRef<MapController>();
@@ -48,12 +57,21 @@ function DirectoryMap({ places, visibleIds }: { places: ReturnType<typeof toMapP
 
 function PlaceCard({ place }: { place: ReturnType<typeof toPlaceCard> }) {
   const detailUrl = placeDetailUrl(base, place.id);
+  const coverImage = responsiveImageSources(resolveImageSource(place.coverImage.src, base));
   const latest = place.latestVisit
     ? new Intl.DateTimeFormat('en-IL', { dateStyle: 'medium' }).format(new Date(`${place.latestVisit}T12:00:00`))
     : null;
   return <article class="place-card" data-place-card data-place-id={place.id}>
     <a class="place-card__image" href={detailUrl} tabIndex={-1} aria-hidden="true">
-      <img src={resolveImageSource(place.coverImage.src, base)} alt={place.coverImage.alt} width="720" height="480" loading="lazy" />
+      <img
+        src={coverImage.src}
+        srcSet={coverImage.srcSet}
+        sizes="(max-width: 699px) 96px, (max-width: 1180px) 38vw, 448px"
+        alt={place.coverImage.alt}
+        width="720"
+        height="480"
+        loading="lazy"
+      />
       {place.fictional && <span class="fictional-flag">Fictional example</span>}
     </a>
     <div class="place-card__body">
@@ -67,9 +85,18 @@ function PlaceCard({ place }: { place: ReturnType<typeof toPlaceCard> }) {
 
 function JournalCard({ entry }: { entry: JournalEntry }) {
   const date = new Intl.DateTimeFormat('en-IL', { dateStyle: 'long' }).format(new Date(`${entry.date}T12:00:00`));
+  const coverImage = responsiveImageSources(resolveImageSource(entry.coverImage.src, base));
   return <article class="journal-card">
     <a class="journal-card__image" href={placeDetailUrl(base, entry.placeId)} tabIndex={-1} aria-hidden="true">
-      <img src={resolveImageSource(entry.coverImage.src, base)} alt={entry.coverImage.alt} width="240" height="240" loading="lazy" />
+      <img
+        src={coverImage.src}
+        srcSet={coverImage.srcSet}
+        sizes="(max-width: 699px) 84px, 150px"
+        alt={entry.coverImage.alt}
+        width="240"
+        height="240"
+        loading="lazy"
+      />
     </a>
     <div class="journal-card__body">
       <p class="eyebrow">{date}</p>
@@ -97,6 +124,8 @@ export default function DirectoryApp() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const previousView = useRef(view);
+  const shouldFocusInitialView = useRef(view !== 'list');
+  const search = directorySearch(filters, sort, view);
 
   useEffect(() => { void loadPublicPlaces().then(setPlaces).catch(() => setError('The ramen list could not be loaded. Check your connection and try again.')); }, []);
 
@@ -111,12 +140,8 @@ export default function DirectoryApp() {
   const mapPlaces = useMemo(() => cards.map((card) => toMapPlace(card, base)), [cards]);
 
   useEffect(() => {
-    const params = new URLSearchParams();
-    for (const [key, value] of Object.entries(filters)) if (value && value !== 0) params.set(key, String(value));
-    if (sort !== 'rating') params.set('sort', sort);
-    if (view !== 'list') params.set('view', view);
-    history.replaceState(null, '', `${location.pathname}${params.size ? `?${params}` : ''}`);
-  }, [filters, sort, view]);
+    history.replaceState(null, '', `${location.pathname}${search ? `?${search}` : ''}`);
+  }, [search]);
   useEffect(() => {
     if (previousView.current === view) return;
     previousView.current = view;
@@ -127,6 +152,12 @@ export default function DirectoryApp() {
     });
     return () => cancelAnimationFrame(frame);
   }, [view]);
+  useEffect(() => {
+    if (!places || !shouldFocusInitialView.current) return;
+    shouldFocusInitialView.current = false;
+    const frame = requestAnimationFrame(() => document.getElementById('directory-title')?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [places]);
 
   if (error) return <LoadState><h1>Ramen Radar</h1><p>{error}</p><button onClick={() => location.reload()}>Try again</button></LoadState>;
   if (!places) return <LoadState><p>Loading the ramen radar…</p></LoadState>;
@@ -154,7 +185,13 @@ export default function DirectoryApp() {
       {view === 'journal' && <JournalView entries={journalEntries} />}
       {view !== 'journal' && visible.length === 0 && <div class="empty-state"><span aria-hidden="true">∅</span><h3>No bowls on this frequency</h3><p>Try clearing a filter or searching for something broader.</p></div>}
     </section>
-    <MobilePrimaryNav activeView={view} base={base} onNavigate={setView} onQuickAdd={() => setQuickAddOpen(true)} />
+    <MobilePrimaryNav
+      activeView={view}
+      base={base}
+      onQuickAdd={() => setQuickAddOpen(true)}
+      showQuickAdd={!filtersOpen}
+      search={search}
+    />
     {quickAddOpen && <QuickAddSheet base={base} onClose={() => setQuickAddOpen(false)} />}
   </main>;
 }

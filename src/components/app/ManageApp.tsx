@@ -1,6 +1,6 @@
-import type { ComponentChildren } from 'preact';
+import { createContext, type ComponentChildren } from 'preact';
 import type { User } from 'firebase/auth';
-import { useEffect, useId, useRef, useState } from 'preact/hooks';
+import { useContext, useEffect, useId, useRef, useState } from 'preact/hooks';
 import { parsePlaceDocument, type FirestorePlace } from '../../domain/firestore-model';
 import { parseGoogleMapsUrl } from '../../domain/google-maps';
 import {
@@ -39,6 +39,52 @@ const editorSections: ReadonlyArray<{ id: EditorSection; label: string; descript
   { id: 'images', label: 'Images', description: 'Cover and gallery' },
   { id: 'visits', label: 'Visit history', description: 'Visits, dishes, and reviews' },
 ];
+
+const compactEditorMediaQuery = '(max-width: 699px), (max-height: 600px) and (pointer: coarse)';
+const EditorSectionDisabledContext = createContext(false);
+
+function useCompactEditor(): boolean {
+  const getMatches = () => typeof matchMedia === 'function' && matchMedia(compactEditorMediaQuery).matches;
+  const [isCompactEditor, setIsCompactEditor] = useState(() => getMatches());
+
+  useEffect(() => {
+    if (typeof matchMedia !== 'function') return;
+
+    const mediaQuery = matchMedia(compactEditorMediaQuery);
+    const updateMatches = () => setIsCompactEditor(mediaQuery.matches);
+    updateMatches();
+    mediaQuery.addEventListener('change', updateMatches);
+    return () => mediaQuery.removeEventListener('change', updateMatches);
+  }, []);
+
+  return isCompactEditor;
+}
+
+function EditorSectionPanel({
+  section,
+  activeSection,
+  isCompactEditor,
+  children,
+}: {
+  section: EditorSection;
+  activeSection: EditorSection;
+  isCompactEditor: boolean;
+  children: ComponentChildren;
+}) {
+  const isActive = activeSection === section;
+  return (
+    <EditorSectionDisabledContext.Provider value={isCompactEditor && !isActive}>
+      <fieldset
+      id={`manage-section-${section}`}
+      class={`manage-editor-fields manage-section-panel${isActive ? ' is-active' : ''}`}
+      data-manage-section={section}
+      disabled={isCompactEditor && !isActive}
+      >
+        {children}
+      </fieldset>
+    </EditorSectionDisabledContext.Provider>
+  );
+}
 
 function signInErrorMessage(error: unknown): string {
   const code = typeof error === 'object' && error !== null && 'code' in error ? String(error.code) : '';
@@ -116,13 +162,14 @@ function Field({
   placeholder?: string;
   multiline?: boolean;
 }) {
+  const disabled = useContext(EditorSectionDisabledContext);
   return (
     <label class={multiline ? 'manage-field manage-field--wide' : 'manage-field'}>
       <span>{label}</span>
       {multiline ? (
-        <textarea value={value} required={required} readOnly={readOnly} placeholder={placeholder} rows={4} onInput={(event) => onInput(event.currentTarget.value)} />
+        <textarea value={value} required={required} readOnly={readOnly} disabled={disabled} placeholder={placeholder} rows={4} onInput={(event) => onInput(event.currentTarget.value)} />
       ) : (
-        <input type={type} value={value} required={required} readOnly={readOnly} step={step} placeholder={placeholder} onInput={(event) => onInput(event.currentTarget.value)} />
+        <input type={type} value={value} required={required} readOnly={readOnly} disabled={disabled} step={step} placeholder={placeholder} onInput={(event) => onInput(event.currentTarget.value)} />
       )}
       {help && <small>{help}</small>}
     </label>
@@ -140,10 +187,11 @@ function SelectField<T extends string>({
   options: ReadonlyArray<readonly [T, string]>;
   onChange: (value: T) => void;
 }) {
+  const disabled = useContext(EditorSectionDisabledContext);
   return (
     <label class="manage-field">
       <span>{label}</span>
-      <select value={value} onChange={(event) => onChange(event.currentTarget.value as T)}>
+      <select value={value} disabled={disabled} onChange={(event) => onChange(event.currentTarget.value as T)}>
         {options.map(([optionValue, text]) => <option value={optionValue} key={optionValue}>{text}</option>)}
       </select>
     </label>
@@ -682,6 +730,7 @@ function PlaceEditor({
   const [place, setPlace] = useState(initial);
   const [message, setMessage] = useState('');
   const [activeSection, setActiveSection] = useState<EditorSection>('basics');
+  const isCompactEditor = useCompactEditor();
   const [reviewVisitId, setReviewVisitId] = useState<string>();
   const [pendingNewVisitId, setPendingNewVisitId] = useState<string>();
   const [savingPlace, setSavingPlace] = useState(false);
@@ -808,6 +857,7 @@ function PlaceEditor({
           <button
             type="button"
             class={activeSection === id ? 'manage-section-button active' : 'manage-section-button'}
+            aria-label={`${label}: ${description}`}
             aria-pressed={activeSection === id}
             aria-controls={`manage-section-${id}`}
             onClick={() => setActiveSection(id)}
@@ -819,7 +869,7 @@ function PlaceEditor({
         ))}
       </nav>
 
-      <div id="manage-section-basics" class={`manage-section-panel${activeSection === 'basics' ? ' is-active' : ''}`} data-manage-section="basics">
+      <EditorSectionPanel section="basics" activeSection={activeSection} isCompactEditor={isCompactEditor}>
       <SectionCard eyebrow="Basics" title="Place details">
         <div class="manage-grid">
           <Field label="ID" value={place.id} required readOnly={!isNew} help="Used in URLs and Firestore. Cannot change after creation." onInput={(id) => set('id', slugify(id))} />
@@ -832,9 +882,9 @@ function PlaceEditor({
           <label class="manage-check"><input type="checkbox" checked={place.archived} onChange={(event) => set('archived', event.currentTarget.checked)} /> Archived, hidden publicly</label>
         </div>
       </SectionCard>
-      </div>
+      </EditorSectionPanel>
 
-      <div id="manage-section-location" class={`manage-section-panel${activeSection === 'location' ? ' is-active' : ''}`} data-manage-section="location">
+      <EditorSectionPanel section="location" activeSection={activeSection} isCompactEditor={isCompactEditor}>
       <SectionCard eyebrow="Where" title="Location and links">
         <div class="manage-grid">
           <Field label="Address" value={place.location.address} required onInput={(address) => set('location', { ...place.location, address })} />
@@ -848,9 +898,9 @@ function PlaceEditor({
           <Field label="Phone" value={place.links.phone ?? ''} onInput={(phone) => set('links', { ...place.links, phone: phone || undefined })} />
         </div>
       </SectionCard>
-      </div>
+      </EditorSectionPanel>
 
-      <div id="manage-section-classification" class={`manage-section-panel${activeSection === 'classification' ? ' is-active' : ''}`} data-manage-section="classification">
+      <EditorSectionPanel section="classification" activeSection={activeSection} isCompactEditor={isCompactEditor}>
       <SectionCard eyebrow="Tags" title="Classification">
         <div class="manage-grid">
           <SelectField label="Price range" value={place.priceRange} options={[['$', '$'], ['$$', '$$'], ['$$$', '$$$'], ['$$$$', '$$$$']]} onChange={(priceRange) => set('priceRange', priceRange)} />
@@ -861,9 +911,9 @@ function PlaceEditor({
           <Field label="Opening-hours note" value={place.openingHoursNote ?? ''} onInput={(openingHoursNote) => set('openingHoursNote', openingHoursNote || undefined)} />
         </div>
       </SectionCard>
-      </div>
+      </EditorSectionPanel>
 
-      <div id="manage-section-images" class={`manage-section-panel${activeSection === 'images' ? ' is-active' : ''}`} data-manage-section="images">
+      <EditorSectionPanel section="images" activeSection={activeSection} isCompactEditor={isCompactEditor}>
       <SectionCard eyebrow="Images" title="Cover and gallery">
         <div class="manage-grid">
           {cloudinaryConfig ? <>
@@ -886,9 +936,9 @@ function PlaceEditor({
           <Field label="Gallery" value={place.gallery.map(({ src, alt, caption }) => `${src} | ${alt}${caption ? ` | ${caption}` : ''}`).join(', ')} multiline help="Format: URL/path | alt | caption, comma-separated." onInput={(value) => set('gallery', csv(value).map((entry) => { const [src, alt, caption] = entry.split('|').map((part) => part.trim()); return { src, alt, ...(caption ? { caption } : {}) }; }))} />
         </div>
       </SectionCard>
-      </div>
+      </EditorSectionPanel>
 
-      <div id="manage-section-visits" class={`manage-section-panel${activeSection === 'visits' ? ' is-active' : ''}`} data-manage-section="visits">
+      <EditorSectionPanel section="visits" activeSection={activeSection} isCompactEditor={isCompactEditor}>
       <SectionCard eyebrow="Visits" title="Visit log" action={<button type="button" class="manage-secondary" onClick={addVisit}>Add visit</button>}>
         {place.visits.length > 0 ? (
           <div class="visit-editor-list">
@@ -901,7 +951,7 @@ function PlaceEditor({
           </div>
         )}
       </SectionCard>
-      </div>
+      </EditorSectionPanel>
       </fieldset>
     </form>
     {selectedReviewVisit && (

@@ -17,7 +17,6 @@ describe('mobile application shell', () => {
     const html = renderToString(h(MobilePrimaryNav, {
       activeView: 'journal',
       base: '/ramen-radar',
-      onNavigate: vi.fn(),
       onQuickAdd: vi.fn(),
     }));
 
@@ -30,15 +29,37 @@ describe('mobile application shell', () => {
     expect(html).toContain('aria-current="page"');
   });
 
+  it('can remove Quick add while an expanded mobile form needs unobstructed controls', () => {
+    const html = renderToString(h(MobilePrimaryNav, {
+      activeView: 'list',
+      base: '/',
+      onQuickAdd: vi.fn(),
+      showQuickAdd: false,
+    }));
+
+    expect(html).not.toContain('Quick add');
+    expect(html).toContain('Primary mobile navigation');
+  });
+
+  it('keeps active directory filters when a native tab link changes the view', () => {
+    const html = renderToString(h(MobilePrimaryNav, {
+      activeView: 'list',
+      base: '/ramen-radar',
+      onQuickAdd: vi.fn(),
+      search: '?city=Tel+Aviv&sort=name',
+    }));
+
+    expect(html).toContain('href="/ramen-radar/?city=Tel+Aviv&amp;sort=name&amp;view=map"');
+    expect(html).toContain('href="/ramen-radar/?city=Tel+Aviv&amp;sort=name&amp;view=journal"');
+  });
+
   it('does not cancel a plain primary-nav link click', async () => {
     const container = document.createElement('div');
-    const onNavigate = vi.fn();
     document.body.append(container);
 
     await act(() => render(h(MobilePrimaryNav, {
       activeView: 'list',
       base: '/ramen-radar',
-      onNavigate,
       onQuickAdd: vi.fn(),
     }), container));
     const mapLink = [...container.querySelectorAll<HTMLAnchorElement>('a')].find(({ textContent }) => textContent === 'Map');
@@ -50,18 +71,15 @@ describe('mobile application shell', () => {
 
     expect(click.defaultPrevented).toBe(false);
     expect(navigationAllowed).toBe(true);
-    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it('leaves Ctrl- and Command-modified primary-nav clicks to the browser', async () => {
     const container = document.createElement('div');
-    const onNavigate = vi.fn();
     document.body.append(container);
 
     await act(() => render(h(MobilePrimaryNav, {
       activeView: 'list',
       base: '/ramen-radar',
-      onNavigate,
       onQuickAdd: vi.fn(),
     }), container));
     const mapLink = [...container.querySelectorAll<HTMLAnchorElement>('a')].find(({ textContent }) => textContent === 'Map');
@@ -74,7 +92,6 @@ describe('mobile application shell', () => {
       expect(click.defaultPrevented).toBe(false);
       expect(navigationAllowed).toBe(true);
     }
-    expect(onNavigate).not.toHaveBeenCalled();
   });
 
   it('offers focused quick actions that retain the Pages base path', () => {

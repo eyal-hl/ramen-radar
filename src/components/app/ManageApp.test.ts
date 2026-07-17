@@ -70,7 +70,7 @@ async function renderSignedInEditor(): Promise<HTMLElement> {
   document.body.append(container);
 
   await act(async () => {
-    render(h(ManageApp), container);
+    render(h(ManageApp, {}), container);
   });
   for (let tick = 0; tick < 4; tick += 1) {
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)); });

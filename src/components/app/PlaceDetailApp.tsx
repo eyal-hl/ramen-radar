@@ -10,6 +10,7 @@ import {
 } from '../../domain/ratings';
 import type { Review, Visit } from '../../domain/place-schema';
 import { joinBase } from '../../domain/urls';
+import { responsiveImageSources } from '../../media/image-delivery';
 import { PlaceActionDock } from './MobileShell';
 import { LoadState, ScoreBadge, StatusChip } from './PlaceBits';
 
@@ -75,7 +76,8 @@ function VisitCard({ visit, number, basePath }: { visit: Visit; number: number; 
           {visit.photos.map((image, index) => (
             <figure key={`${image.src}-${index}`}>
               <img
-                src={resolveImageSource(image.src, basePath)}
+                {...responsiveImageSources(resolveImageSource(image.src, basePath))}
+                sizes="(max-width: 699px) 95vw, 560px"
                 alt={image.alt}
                 width="900"
                 height="600"
@@ -115,6 +117,7 @@ export function PlaceContent({
   const visitsTabId = `place-visits-tab-${place.id}`;
   const overviewPanelId = `place-overview-panel-${place.id}`;
   const visitsPanelId = `place-visits-panel-${place.id}`;
+  const coverImage = responsiveImageSources(resolveImageSource(place.coverImage.src, basePath));
 
   useEffect(() => { document.title = `${place.name} · Ramen Radar`; }, [place.name]);
 
@@ -146,7 +149,9 @@ export function PlaceContent({
         <div class="detail-hero__grid">
           <div class="detail-cover">
             <img
-              src={resolveImageSource(place.coverImage.src, basePath)}
+              src={coverImage.src}
+              srcSet={coverImage.srcSet}
+              sizes="(max-width: 699px) 95vw, (max-width: 1180px) 60vw, 720px"
               alt={place.coverImage.alt}
               width="1100"
               height="760"
@@ -271,7 +276,8 @@ export function PlaceContent({
               {place.gallery.map((image, index) => (
                 <figure key={`${image.src}-${index}`}>
                   <img
-                    src={resolveImageSource(image.src, basePath)}
+                    {...responsiveImageSources(resolveImageSource(image.src, basePath))}
+                    sizes="(max-width: 699px) 95vw, 560px"
                     alt={image.alt}
                     width="900"
                     height="600"

@@ -25,4 +25,16 @@ describe('responsiveImageSources', () => {
       srcSet: undefined,
     });
   });
+
+  it('does not add a conflicting srcset to an already-transformed Cloudinary URL', () => {
+    const source = 'https://res.cloudinary.com/ramen-radar/image/upload/c_fill,w_200,h_200/v1710000000/ramen/cover.jpg';
+
+    expect(responsiveImageSources(source)).toEqual({ src: source, srcSet: undefined });
+  });
+
+  it('leaves signed Cloudinary delivery URLs intact', () => {
+    const source = 'https://res.cloudinary.com/ramen-radar/image/upload/s--abc123--/v1710000000/ramen/cover.jpg';
+
+    expect(responsiveImageSources(source)).toEqual({ src: source, srcSet: undefined });
+  });
 });

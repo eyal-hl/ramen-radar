@@ -19,9 +19,12 @@ export function placeDetailUrl(base: string, placeId: string): string {
   return `${joinBase(base, 'place/')}?id=${encodeURIComponent(placeId)}`;
 }
 
-export function directoryViewUrl(base: string, view: DirectoryView): string {
+export function directoryViewUrl(base: string, view: DirectoryView, search = ''): string {
   const directoryUrl = joinBase(base, '');
-  return view === 'list' ? directoryUrl : `${directoryUrl}?view=${view}`;
+  const params = new URLSearchParams(search);
+  if (view === 'list') params.delete('view');
+  else params.set('view', view);
+  return `${directoryUrl}${params.size ? `?${params}` : ''}`;
 }
 
 export function manageActionUrl(base: string, action: ManageAction, placeId?: string): string {

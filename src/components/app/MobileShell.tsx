@@ -8,8 +8,9 @@ import {
 interface MobilePrimaryNavProps {
   activeView: DirectoryView;
   base: string;
-  onNavigate: (view: DirectoryView) => void;
   onQuickAdd: () => void;
+  showQuickAdd?: boolean;
+  search?: string;
 }
 
 const destinations: ReadonlyArray<{ view: DirectoryView; label: string }> = [
@@ -18,22 +19,20 @@ const destinations: ReadonlyArray<{ view: DirectoryView; label: string }> = [
   { view: 'journal', label: 'Journal' },
 ];
 
-export function MobilePrimaryNav({ activeView, base, onNavigate, onQuickAdd }: MobilePrimaryNavProps) {
+export function MobilePrimaryNav({ activeView, base, onQuickAdd, showQuickAdd = true, search }: MobilePrimaryNavProps) {
   return (
     <div class="mobile-primary-shell">
-      <button class="mobile-quick-add" type="button" aria-haspopup="dialog" onClick={onQuickAdd}>
-        <span aria-hidden="true">+</span> Quick add
-      </button>
+      {showQuickAdd && (
+        <button class="mobile-quick-add" type="button" aria-haspopup="dialog" onClick={onQuickAdd}>
+          <span aria-hidden="true">+</span> Quick add
+        </button>
+      )}
       <nav class="mobile-primary-nav" aria-label="Primary mobile navigation">
         {destinations.map(({ view, label }) => (
           <a
             class={activeView === view ? 'active' : ''}
-            href={directoryViewUrl(base, view)}
+            href={directoryViewUrl(base, view, search)}
             aria-current={activeView === view ? 'page' : undefined}
-            onClick={(event) => {
-              event.preventDefault();
-              onNavigate(view);
-            }}
             key={view}
           >
             {label}
