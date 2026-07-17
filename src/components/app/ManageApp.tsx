@@ -14,7 +14,8 @@ import {
   type ReviewerIdentity,
 } from '../../domain/review-composer';
 import { RATING_CATEGORIES, formatScore, scoreReview } from '../../domain/ratings';
-import { type RatingKey, type Review, type Visit } from '../../domain/place-schema';
+import { MAX_VISIT_PHOTOS, type RatingKey, type Review, type Visit } from '../../domain/place-schema';
+import { appendPhotoToVisit } from '../../domain/visit-photos';
 import { readManageIntent } from '../../domain/urls';
 import { observeUser, signInWithGoogle, signOutUser } from '../../firebase/auth';
 import { isApprovedEditor, listEditorPlaces, savePlace } from '../../firebase/places';
@@ -654,6 +655,7 @@ function VisitEditor({
   visit,
   number,
   onChange,
+  onAppendPhoto,
   onRemove,
   onRequestAddReview,
   onUploadStateChange,
@@ -661,11 +663,13 @@ function VisitEditor({
   visit: Visit;
   number: number;
   onChange: (visit: Visit) => void;
+  onAppendPhoto: (photo: Visit['photos'][number]) => void;
   onRemove: () => void;
   onRequestAddReview: () => void;
   onUploadStateChange: (uploading: boolean) => void;
 }) {
   const changeReview = (index: number, review: Review) => onChange({ ...visit, reviews: visit.reviews.map((item, i) => i === index ? review : item) });
+  const photoLimitReached = visit.photos.length >= MAX_VISIT_PHOTOS;
   const dishes = (value: string) => csv(value).map((dish) => {
     const [name, notes] = dish.split('|').map((part) => part.trim());
     return { name, ...(notes ? { notes } : {}) };
@@ -689,11 +693,15 @@ function VisitEditor({
         <Field label="Date" value={visit.date} type="date" required onInput={(date) => onChange({ ...visit, date })} />
         <Field label="Visit notes" value={visit.notes ?? ''} multiline placeholder="Short summary for this visit…" onInput={(notes) => onChange({ ...visit, notes: notes || undefined })} />
         <Field label="Dishes" value={visit.dishes.map(({ name, notes }) => `${name}${notes ? ` | ${notes}` : ''}`).join(', ')} help="Format: name | notes, comma-separated." onInput={(value) => onChange({ ...visit, dishes: dishes(value) })} />
-        <Field label="Visit photos" value={visit.photos.map(({ src, alt, caption }) => `${src} | ${alt}${caption ? ` | ${caption}` : ''}`).join(', ')} help="Format: URL/path | alt | caption." onInput={(value) => onChange({ ...visit, photos: photos(value) })} />
-        {cloudinaryConfig && <ImageUploadControl
-          label="Add visit photo"
+        <Field label="Visit photos" value={visit.photos.map(({ src, alt, caption }) => `${src} | ${alt}${caption ? ` | ${caption}` : ''}`).join(', ')} multiline help={`Format: URL/path | alt | caption. Up to ${MAX_VISIT_PHOTOS} per visit.`} onInput={(value) => onChange({ ...visit, photos: photos(value) })} />
+        <p class="visit-photo-count" aria-live="polite">
+          {visit.photos.length} of {MAX_VISIT_PHOTOS} photos added
+          {photoLimitReached && ` · Maximum of ${MAX_VISIT_PHOTOS} photos reached. Remove one from Visit photos to add another.`}
+        </p>
+        {cloudinaryConfig && !photoLimitReached && <ImageUploadControl
+          label={`Add visit photo (${visit.photos.length} of ${MAX_VISIT_PHOTOS})`}
           config={cloudinaryConfig}
-          onUploaded={(image) => onChange({ ...visit, photos: [...visit.photos, image] })}
+          onUploaded={onAppendPhoto}
           onUploadingChange={onUploadStateChange}
         />}
       </div>
@@ -743,6 +751,10 @@ function PlaceEditor({
   const updateUploadState = (uploading: boolean) => setActiveUploads((current) => Math.max(0, current + (uploading ? 1 : -1)));
   const set = <K extends keyof FirestorePlace>(key: K, value: FirestorePlace[K]) => setPlace((current) => ({ ...current, [key]: value }));
   const updateVisit = (index: number, visit: Visit) => set('visits', place.visits.map((item, i) => i === index ? visit : item));
+  const appendPhotoToCurrentVisit = (visitId: string, photo: Visit['photos'][number]) => setPlace((current) => ({
+    ...current,
+    visits: appendPhotoToVisit(current.visits, visitId, photo),
+  }));
   const applyMapsUrl = (mapUrl: string) => {
     const parsed = parseGoogleMapsUrl(mapUrl);
     setPlace((current) => ({
@@ -942,7 +954,7 @@ function PlaceEditor({
       <SectionCard eyebrow="Visits" title="Visit log" action={<button type="button" class="manage-secondary" onClick={addVisit}>Add visit</button>}>
         {place.visits.length > 0 ? (
           <div class="visit-editor-list">
-            {place.visits.map((visit, index) => <VisitEditor key={`${visit.id}-${index}`} visit={visit} number={index + 1} onChange={(value) => updateVisit(index, value)} onRemove={() => set('visits', place.visits.filter((_, i) => i !== index))} onRequestAddReview={() => { reviewSavedRef.current = false; setReviewVisitId(visit.id); }} onUploadStateChange={updateUploadState} />)}
+            {place.visits.map((visit, index) => <VisitEditor key={`${visit.id}-${index}`} visit={visit} number={index + 1} onChange={(value) => updateVisit(index, value)} onAppendPhoto={(photo) => appendPhotoToCurrentVisit(visit.id, photo)} onRemove={() => set('visits', place.visits.filter((_, i) => i !== index))} onRequestAddReview={() => { reviewSavedRef.current = false; setReviewVisitId(visit.id); }} onUploadStateChange={updateUploadState} />)}
           </div>
         ) : (
           <div class="manage-empty compact">

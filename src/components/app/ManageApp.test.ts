@@ -25,6 +25,14 @@ vi.mock('../../firebase/places', () => ({
   savePlace: firebaseMocks.savePlace,
 }));
 
+vi.mock('../../media/cloudinary', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../media/cloudinary')>();
+  return {
+    ...actual,
+    readCloudinaryConfig: () => ({ cloudName: 'ramen-radar', uploadPreset: 'test-preset' }),
+  };
+});
+
 import ManageApp from './ManageApp';
 
 const editor = { uid: 'approved-editor', email: 'editor@example.com' } as User;
@@ -165,5 +173,6 @@ describe('ManageApp mobile editor', () => {
 
     expect(container.textContent).toContain('10 of 10 photos added');
     expect(container.textContent).toContain('Maximum of 10 photos reached');
+    expect(container.querySelector('.visit-editor .image-upload-control')).toBeNull();
   });
 });

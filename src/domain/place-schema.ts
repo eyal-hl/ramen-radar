@@ -3,6 +3,7 @@ import { z } from 'zod';
 const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const score = z.number().int().min(1).max(10);
+export const MAX_VISIT_PHOTOS = 10;
 
 export const ratingKeys = [
   'broth', 'noodles', 'toppings', 'egg', 'portion',
@@ -31,7 +32,7 @@ export function createPlaceSchema(imageValue: z.ZodTypeAny) {
     id: z.string().regex(idPattern),
     date: z.string().regex(datePattern),
     notes: z.string().trim().min(1).optional(),
-    photos: z.array(imageSchema).default([]),
+    photos: z.array(imageSchema).max(MAX_VISIT_PHOTOS, 'A visit can contain at most 10 photos.').default([]),
     dishes: z.array(z.object({
       name: z.string().trim().min(1),
       notes: z.string().trim().min(1).optional(),

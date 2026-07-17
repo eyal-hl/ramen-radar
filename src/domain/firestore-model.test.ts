@@ -51,6 +51,25 @@ describe('Firestore place model', () => {
     expect(() => parsePlaceDocument(place)).toThrow();
   });
 
+  test('rejects an eleventh visit photo before a Firestore write', () => {
+    const place = {
+      ...placeFixture,
+      status: 'visited',
+      visits: [{
+        id: 'ramen-night',
+        date: '2026-07-17',
+        dishes: [],
+        photos: Array.from({ length: 11 }, (_, index) => ({
+          src: `https://images.example.com/ramen-${index + 1}.jpg`,
+          alt: `Ramen photo ${index + 1}`,
+        })),
+        reviews: [{ reviewerId: 'eyal', reviewerName: 'Eyal', ratings: { broth: 8 } }],
+      }],
+    };
+
+    expect(() => parsePlaceDocument(place)).toThrow(/at most 10 photos/i);
+  });
+
   test('filters archived documents from public results', () => {
     const active = toFirestorePlace(parsePlaceDocument(placeFixture), '2026-07-06T10:00:00.000Z');
     const archived = { ...active, id: 'archived-place', archived: true };
