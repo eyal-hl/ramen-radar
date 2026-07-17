@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Visit } from './place-schema';
-import { appendVisitPhoto } from './visit-photos';
+import { appendPhotoToVisit, appendVisitPhoto } from './visit-photos';
 
 const photo = (index: number) => ({
   src: `https://images.example.com/ramen-${index}.jpg`,
@@ -23,5 +23,15 @@ describe('appendVisitPhoto', () => {
 
     expect(tenPhotos.photos).toHaveLength(10);
     expect(afterConcurrentEdit).toBe(tenPhotos);
+  });
+
+  it('targets a visit by ID when another visit has been removed during an upload', () => {
+    const earlierVisit = { ...visitWithPhotos(0), id: 'lunch' };
+    const target = visitWithPhotos(9);
+    const visitsAfterRemovingEarlierVisit = [earlierVisit, target].filter(({ id }) => id !== earlierVisit.id);
+
+    const updated = appendPhotoToVisit(visitsAfterRemovingEarlierVisit, target.id, photo(10));
+
+    expect(updated[0].photos).toHaveLength(10);
   });
 });
