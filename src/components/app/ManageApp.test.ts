@@ -141,4 +141,29 @@ describe('ManageApp mobile editor', () => {
 
     expect(firebaseMocks.savePlace).toHaveBeenCalledOnce();
   });
+
+  it('makes the 10-photo visit limit clear before another photo can be added', async () => {
+    firebaseMocks.listEditorPlaces.mockResolvedValue([{
+      ...place,
+      status: 'visited',
+      visits: [{
+        id: 'ramen-night',
+        date: '2026-07-17',
+        dishes: [],
+        reviews: [],
+        photos: Array.from({ length: 10 }, (_, index) => ({
+          src: `https://images.example.com/ramen-${index + 1}.jpg`,
+          alt: `Ramen photo ${index + 1}`,
+        })),
+      }],
+    }]);
+    const container = await renderSignedInEditor();
+    const visitsButton = container.querySelector<HTMLButtonElement>('[aria-controls="manage-section-visits"]');
+    if (!visitsButton) throw new Error('Could not find the Visit history section button.');
+
+    await act(() => visitsButton.click());
+
+    expect(container.textContent).toContain('10 of 10 photos added');
+    expect(container.textContent).toContain('Maximum of 10 photos reached');
+  });
 });

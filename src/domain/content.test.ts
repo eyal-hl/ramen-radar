@@ -71,4 +71,21 @@ describe('place content schema', () => {
     const value = { ...plannedPlace, coverImage: { src: 'cover.svg', alt: '' } };
     expect(() => schema.parse(value)).toThrow();
   });
+
+  it('accepts up to 10 visit photos and rejects an eleventh', () => {
+    const visit = {
+      id: 'visit-1',
+      date: '2026-06-20',
+      dishes: [],
+      photos: Array.from({ length: 10 }, (_, index) => ({ src: `photo-${index + 1}.jpg`, alt: `Ramen photo ${index + 1}` })),
+      reviews: [{ reviewerId: 'eyal', reviewerName: 'Eyal', ratings: { broth: 8 } }],
+    };
+    const value = { ...plannedPlace, status: 'visited' as const, visits: [visit] };
+
+    expect(schema.parse(value).visits[0].photos).toHaveLength(10);
+    expect(() => schema.parse({
+      ...value,
+      visits: [{ ...visit, photos: [...visit.photos, { src: 'photo-11.jpg', alt: 'Ramen photo 11' }] }],
+    })).toThrow(/at most 10 photos/i);
+  });
 });
