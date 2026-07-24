@@ -75,7 +75,7 @@ test('has no serious accessibility violations on core pages', async ({ page }) =
   await page.goto('/?view=map');
   const marker = page.locator('[data-map-marker="moon-bowl-ramen"]');
   await expect(marker).toHaveCount(1);
-  await expect(marker).toHaveCSS('background-color', 'rgb(56, 106, 93)');
+  await expect(marker).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
   const mapResults = await new AxeBuilder({ page }).analyze();
   expect(mapResults.violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
 });
@@ -188,4 +188,44 @@ test('keeps map markers synchronized with directory filters', async ({ page }) =
   await page.getByRole('searchbox', { name: 'Search the radar' }).fill('tonkotsu');
   await expect(page.locator('[data-map-marker="moon-bowl-ramen"]')).toHaveCount(0);
   await expect(page.getByText('No bowls on this frequency')).toBeVisible();
+});
+
+test('mobile map stays above primary navigation and exposes large camera controls', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/?view=map');
+
+  const map = page.getByRole('region', { name: 'Ramen places map' });
+  const navigation = page.getByRole('navigation', { name: 'Primary mobile navigation' });
+  const showAll = page.getByRole('button', { name: 'Show all places' });
+  const locate = page.getByRole('button', { name: 'Show my location' });
+
+  await expect(map).toBeVisible();
+  await expect(showAll).toBeVisible();
+  await expect(locate).toBeVisible();
+
+  const [mapBox, navigationBox, controlBoxes] = await Promise.all([
+    map.boundingBox(),
+    navigation.boundingBox(),
+    page.locator('.map-floating-controls button').evaluateAll((buttons) => buttons.map((button) => {
+      const box = button.getBoundingClientRect();
+      return { width: box.width, height: box.height };
+    })),
+  ]);
+
+  expect(mapBox).not.toBeNull();
+  expect(navigationBox).not.toBeNull();
+  expect(mapBox!.y + mapBox!.height).toBeLessThanOrEqual(navigationBox!.y + 1);
+  expect(controlBoxes.every(({ width, height }) => width >= 44 && height >= 44)).toBe(true);
+});
+
+test('mobile map shows the current position only after an explicit request', async ({ page, context }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 32.0708, longitude: 34.7831 });
+  await page.goto('/?view=map');
+
+  await expect(page.locator('[data-user-location]')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show my location' }).click();
+  await expect(page.locator('[data-user-location]')).toHaveCount(1);
+  await expect(page.getByText('You are on the map.')).toBeVisible();
 });

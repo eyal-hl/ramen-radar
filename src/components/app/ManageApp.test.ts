@@ -175,4 +175,41 @@ describe('ManageApp mobile editor', () => {
     expect(container.textContent).toContain('Maximum of 10 photos reached');
     expect(container.querySelector('.visit-editor .image-upload-control')).toBeNull();
   });
+
+  it('requires confirmed coordinates instead of silently assigning the legacy fallback', async () => {
+    const container = await renderSignedInEditor();
+
+    await act(() => buttonWithText(container, 'Add place').click());
+    const dialog = container.querySelector<HTMLElement>('[role="dialog"]');
+    if (!dialog) throw new Error('Could not find the new-place dialog.');
+    const mapsUrl = dialog.querySelector<HTMLInputElement>('input[type="url"]');
+    if (!mapsUrl) throw new Error('Could not find the Google Maps URL field.');
+
+    await act(() => {
+      mapsUrl.value = 'https://www.google.com/maps/place/Kura/@32.07,34.81,17z';
+      mapsUrl.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    const latitude = [...dialog.querySelectorAll<HTMLLabelElement>('label.manage-field')]
+      .find((field) => field.querySelector('span')?.textContent === 'Latitude')
+      ?.querySelector<HTMLInputElement>('input');
+    const longitude = [...dialog.querySelectorAll<HTMLLabelElement>('label.manage-field')]
+      .find((field) => field.querySelector('span')?.textContent === 'Longitude')
+      ?.querySelector<HTMLInputElement>('input');
+    const start = buttonWithText(dialog, 'Start place');
+
+    expect(latitude).toBeDefined();
+    expect(longitude).toBeDefined();
+    expect(start.disabled).toBe(true);
+
+    await act(() => {
+      if (!latitude || !longitude) return;
+      latitude.value = '32.0767083';
+      latitude.dispatchEvent(new Event('input', { bubbles: true }));
+      longitude.value = '34.8144951';
+      longitude.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+
+    expect(start.disabled).toBe(false);
+  });
 });

@@ -16,6 +16,7 @@ describe('map place model', () => {
       id: 'moon-bowl', name: 'Moon Bowl', city: 'Givatayim', status: 'visited',
       priceRange: '$$', score: 8.25, latitude: 32.0718, longitude: 34.8124,
       detailUrl: '/ramen-radar/place/?id=moon-bowl',
+      mapUrl: 'https://example.com',
     });
   });
 
