@@ -322,11 +322,25 @@ function StartPlaceModal({ onCreate, onClose }: { onCreate: (place: FirestorePla
   const [mapsUrl, setMapsUrl] = useState('');
   const [manualName, setManualName] = useState('');
   const [status, setStatus] = useState<FirestorePlace['status']>('want-to-visit');
+  const [latitude, setLatitude] = useState('');
+  const [longitude, setLongitude] = useState('');
   const parsed = parseGoogleMapsUrl(mapsUrl);
   const name = manualName || parsed?.name || 'New place';
   const city = parsed?.city || 'Givatayim';
   const address = parsed?.address || parsed?.name || 'Address';
-  const canCreate = mapsUrl.trim().length > 0 && parsed !== null;
+  const numericLatitude = latitude.trim() === '' ? Number.NaN : Number(latitude);
+  const numericLongitude = longitude.trim() === '' ? Number.NaN : Number(longitude);
+  const coordinatesAreValid = Number.isFinite(numericLatitude)
+    && Math.abs(numericLatitude) <= 90
+    && Number.isFinite(numericLongitude)
+    && Math.abs(numericLongitude) <= 180;
+  const canCreate = mapsUrl.trim().length > 0 && parsed !== null && coordinatesAreValid;
+  const updateMapsUrl = (value: string) => {
+    setMapsUrl(value);
+    const next = parseGoogleMapsUrl(value);
+    setLatitude(next?.latitude === undefined ? '' : String(next.latitude));
+    setLongitude(next?.longitude === undefined ? '' : String(next.longitude));
+  };
 
   const create = (event: Event) => {
     event.preventDefault();
@@ -339,8 +353,8 @@ function StartPlaceModal({ onCreate, onClose }: { onCreate: (place: FirestorePla
       location: {
         address,
         city,
-        latitude: parsed.latitude ?? 32.07,
-        longitude: parsed.longitude ?? 34.81,
+        latitude: numericLatitude,
+        longitude: numericLongitude,
         mapUrl: parsed.mapUrl,
       },
       tags: ['saved'],
@@ -352,9 +366,13 @@ function StartPlaceModal({ onCreate, onClose }: { onCreate: (place: FirestorePla
   return (
     <Modal eyebrow="New place" title="Paste a Google Maps link" onClose={onClose}>
       <form class="manage-modal-form" aria-label="New place details" tabIndex={0} onSubmit={create}>
-        <Field label="Google Maps URL" value={mapsUrl} type="url" required placeholder="https://www.google.com/maps/..." help="We can usually derive name, address, city, latitude, and longitude from the URL. Website, phone, and menu still need manual edits unless they are in the link text." onInput={setMapsUrl} />
+        <Field label="Google Maps URL" value={mapsUrl} type="url" required placeholder="https://www.google.com/maps/..." help="Long Google Maps links can expose the exact pin. Short links and camera-centered links still need coordinate confirmation." onInput={updateMapsUrl} />
         <Field label="Name override" value={manualName} placeholder={parsed?.name ?? 'Optional'} help="Use this only if the Maps URL does not expose a clean place name." onInput={setManualName} />
         <SelectField label="Status" value={status} options={[['want-to-visit', 'Want to visit'], ['visited', 'Visited'], ['unavailable', 'Unavailable']]} onChange={setStatus} />
+        <div class="manage-grid manage-grid--two">
+          <Field label="Latitude" value={latitude} type="number" step="any" required placeholder="32.0767083" help="Use the restaurant pin, not the visible map center." onInput={setLatitude} />
+          <Field label="Longitude" value={longitude} type="number" step="any" required placeholder="34.8144951" help="Google Maps shows this with latitude when you copy coordinates." onInput={setLongitude} />
+        </div>
         {mapsUrl && (
           <div class="maps-preview" aria-live="polite">
             {parsed ? (
@@ -362,7 +380,7 @@ function StartPlaceModal({ onCreate, onClose }: { onCreate: (place: FirestorePla
                 <strong>{name}</strong>
                 <span>{address}</span>
                 <span>{city}</span>
-                <span>{parsed.latitude !== undefined && parsed.longitude !== undefined ? `${parsed.latitude}, ${parsed.longitude}` : 'Coordinates not visible in this URL'}</span>
+                <span>{coordinatesAreValid ? `${numericLatitude}, ${numericLongitude}` : 'Confirm the exact restaurant coordinates to continue'}</span>
               </>
             ) : (
               <span>That does not look like a full Maps URL yet.</span>

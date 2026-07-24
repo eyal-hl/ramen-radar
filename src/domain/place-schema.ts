@@ -1,8 +1,21 @@
 import { z } from 'zod';
+import { parseGoogleMapsUrl } from './google-maps';
 
 const idPattern = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 const score = z.number().int().min(1).max(10);
+const httpUrl = z.string().url().refine((value) => {
+  try {
+    const protocol = new URL(value).protocol;
+    return protocol === 'http:' || protocol === 'https:';
+  } catch {
+    return false;
+  }
+}, 'Use an HTTP or HTTPS URL.');
+const googleMapsUrl = z.string().url().refine(
+  (value) => parseGoogleMapsUrl(value) !== null,
+  'Use a supported Google Maps URL.',
+);
 export const MAX_VISIT_PHOTOS = 10;
 
 export const ratingKeys = [
@@ -60,11 +73,11 @@ export function createPlaceSchema(imageValue: z.ZodTypeAny) {
     location: z.object({
       address: z.string().trim().min(1), city: z.string().trim().min(1),
       latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180),
-      mapUrl: z.string().url(),
+      mapUrl: googleMapsUrl,
     }),
     links: z.object({
-      website: z.string().url().optional(), menu: z.string().url().optional(),
-      reservations: z.string().url().optional(), phone: z.string().trim().min(1).optional(),
+      website: httpUrl.optional(), menu: httpUrl.optional(),
+      reservations: httpUrl.optional(), phone: z.string().trim().min(1).optional(),
     }).default({}),
     openingHoursNote: z.string().trim().min(1).optional(),
     priceRange: z.enum(['$', '$$', '$$$', '$$$$']),

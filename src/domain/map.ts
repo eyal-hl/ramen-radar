@@ -11,6 +11,7 @@ export interface MapPlace {
   latitude: number;
   longitude: number;
   detailUrl: string;
+  mapUrl: string;
 }
 
 export function markerClassForStatus(status: PlaceStatus): string {
@@ -28,5 +29,6 @@ export function toMapPlace(place: PlaceCard, base: string): MapPlace {
     latitude: place.location.latitude,
     longitude: place.location.longitude,
     detailUrl: placeDetailUrl(base, place.id),
+    mapUrl: place.location.mapUrl,
   };
 }

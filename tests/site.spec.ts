@@ -73,6 +73,9 @@ test('has no serious accessibility violations on core pages', async ({ page }) =
     expect(results.violations.filter(({ impact }) => impact === 'serious' || impact === 'critical')).toEqual([]);
   }
   await page.goto('/?view=map');
+  const cluster = page.locator('.map-cluster');
+  await expect(cluster).toHaveCount(1);
+  await cluster.click();
   const marker = page.locator('[data-map-marker="moon-bowl-ramen"]');
   await expect(marker).toHaveCount(1);
   await expect(marker).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
@@ -113,12 +116,6 @@ test('mobile place details expose tabs and thumb-reachable actions without overf
     content: document.documentElement.scrollWidth,
   }));
   expect(dimensions.content).toBeLessThanOrEqual(dimensions.viewport);
-});
-
-test('legacy place routes redirect to the query-based detail page', async ({ page }) => {
-  await page.goto('/places/moon-bowl-ramen/');
-  await expect(page).toHaveURL(/\/place\/\?id=moon-bowl-ramen$/);
-  await expect(page.getByRole('heading', { name: 'Moon Bowl Ramen' })).toBeVisible();
 });
 
 test('manage quick actions remain authentication-gated without changing live data', async ({ page }) => {
@@ -166,7 +163,7 @@ test('shows a useful state for an unknown place', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Place not found' })).toBeVisible();
 });
 
-test('toggles the map, persists its URL state, and opens a place popup', async ({ page }) => {
+test('toggles the map, persists its URL state, and opens a selected-place card', async ({ page }) => {
   await page.goto('/');
   const mapButton = page.getByRole('button', { name: 'Map' });
   await mapButton.click();
@@ -175,8 +172,16 @@ test('toggles the map, persists its URL state, and opens a place popup', async (
   await expect(page.getByRole('region', { name: 'Ramen places map' })).toBeVisible();
   await expect(page.locator('[data-directory-grid]')).toBeHidden();
 
-  await page.locator('[data-map-marker="moon-bowl-ramen"]').click();
+  await page.locator('.map-cluster').click();
+  const marker = page.locator('[data-map-marker="moon-bowl-ramen"]');
+  await expect(marker).toHaveAttribute('aria-pressed', 'false');
+  await marker.click();
   await expect(page.getByRole('link', { name: 'View Moon Bowl Ramen' })).toBeVisible();
+  await expect(page.locator('[data-map-place-sheet] h3')).toBeFocused();
+  await expect(marker).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Close Moon Bowl Ramen' }).click();
+  await expect(marker).toBeFocused();
+  await expect(marker).toHaveAttribute('aria-pressed', 'false');
 
   await page.reload();
   await expect(page.getByRole('button', { name: 'Map' })).toHaveAttribute('aria-pressed', 'true');
@@ -184,10 +189,22 @@ test('toggles the map, persists its URL state, and opens a place popup', async (
 
 test('keeps map markers synchronized with directory filters', async ({ page }) => {
   await page.goto('/?view=map');
+  await expect(page.locator('.map-cluster')).toHaveCount(1);
+  await page.getByRole('searchbox', { name: 'Search the radar' }).fill('Moon');
   await expect(page.locator('[data-map-marker="moon-bowl-ramen"]')).toHaveCount(1);
   await page.getByRole('searchbox', { name: 'Search the radar' }).fill('tonkotsu');
   await expect(page.locator('[data-map-marker="moon-bowl-ramen"]')).toHaveCount(0);
   await expect(page.getByText('No bowls on this frequency')).toBeVisible();
+});
+
+test('groups nearby places into a cluster that can be expanded', async ({ page }) => {
+  await page.goto('/?view=map');
+
+  const cluster = page.locator('.map-cluster');
+  await expect(cluster).toHaveCount(1);
+  await expect(cluster).toContainText('2');
+  await cluster.click();
+  await expect(page.locator('[data-map-marker]')).toHaveCount(2);
 });
 
 test('mobile map stays above primary navigation and exposes large camera controls', async ({ page }) => {

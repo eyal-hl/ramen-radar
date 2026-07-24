@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import {
+  firestorePlaceSchema,
   parsePlaceDocument,
   publicPlaces,
   resolveImageSource,
@@ -49,6 +50,21 @@ describe('Firestore place model', () => {
     const place = structuredClone(placeFixture);
     place.coverImage.src = 'javascript:alert(1)';
     expect(() => parsePlaceDocument(place)).toThrow();
+  });
+
+  test('rejects non-Maps directions and unsafe navigation schemes', () => {
+    const nonMapsDirections = structuredClone(placeFixture);
+    nonMapsDirections.location.mapUrl = 'https://www.google.com/search?q=ramen';
+    expect(() => parsePlaceDocument(nonMapsDirections)).toThrow(/Google Maps/i);
+
+    const unsafeWebsite = structuredClone(placeFixture);
+    unsafeWebsite.links = { website: 'javascript:alert(1)' };
+    expect(() => parsePlaceDocument(unsafeWebsite)).toThrow(/HTTP/i);
+
+    const malformedWebsite = structuredClone(placeFixture);
+    malformedWebsite.links = { website: 'not a url' };
+    expect(() => firestorePlaceSchema.safeParse(malformedWebsite)).not.toThrow();
+    expect(firestorePlaceSchema.safeParse(malformedWebsite).success).toBe(false);
   });
 
   test('rejects an eleventh visit photo before a Firestore write', () => {

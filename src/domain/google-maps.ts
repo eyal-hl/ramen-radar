@@ -30,6 +30,17 @@ function firstSearchValue(url: URL, keys: string[]): string | undefined {
   return undefined;
 }
 
+function isGoogleMapsUrl(url: URL): boolean {
+  const host = url.hostname.toLowerCase();
+  if (host === 'maps.app.goo.gl') return url.pathname.length > 1;
+  if (host === 'goo.gl') return url.pathname.startsWith('/maps/');
+
+  const googleHost = host.match(/^(?:(www|maps)\.)?google\.[a-z]{2,3}(?:\.[a-z]{2})?$/);
+  if (!googleHost) return false;
+  if (googleHost[1] === 'maps') return true;
+  return url.pathname === '/maps' || url.pathname.startsWith('/maps/');
+}
+
 function splitPlaceText(value: string | undefined): Pick<ParsedGoogleMapsUrl, 'name' | 'address' | 'city'> {
   if (!value) return {};
   const parts = value.split(',').map(cleanText).filter(Boolean);
@@ -42,14 +53,26 @@ function splitPlaceText(value: string | undefined): Pick<ParsedGoogleMapsUrl, 'n
   };
 }
 
-function coordinatesFromText(value: string): Pick<ParsedGoogleMapsUrl, 'latitude' | 'longitude'> {
-  const match = value.match(/(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/);
-  if (!match) return {};
-  const latitude = Number(match[1]);
-  const longitude = Number(match[2]);
+function validCoordinates(
+  latitude: number,
+  longitude: number,
+): Pick<ParsedGoogleMapsUrl, 'latitude' | 'longitude'> {
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return {};
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return {};
   return { latitude, longitude };
+}
+
+function coordinatesFromQueryValue(value: string | undefined): Pick<ParsedGoogleMapsUrl, 'latitude' | 'longitude'> {
+  const match = value?.match(/^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$/);
+  if (!match) return {};
+  return validCoordinates(Number(match[1]), Number(match[2]));
+}
+
+function coordinatesFromPlaceData(url: URL): Pick<ParsedGoogleMapsUrl, 'latitude' | 'longitude'> {
+  const match = `${url.pathname}${url.search}${url.hash}`
+    .match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/);
+  if (!match) return {};
+  return validCoordinates(Number(match[1]), Number(match[2]));
 }
 
 export function parseGoogleMapsUrl(input: string): ParsedGoogleMapsUrl | null {
@@ -61,15 +84,19 @@ export function parseGoogleMapsUrl(input: string): ParsedGoogleMapsUrl | null {
   } catch {
     return null;
   }
+  if (url.protocol !== 'https:' || !isGoogleMapsUrl(url)) return null;
 
   const textFromQuery = firstSearchValue(url, ['query', 'q', 'daddr', 'destination']);
   const placePathMatch = url.pathname.match(/\/place\/([^/]+)/);
   const textFromPath = placePathMatch ? safeDecode(placePathMatch[1]) : undefined;
-  const text = textFromQuery ?? textFromPath;
+  const queryCoordinates = coordinatesFromQueryValue(textFromQuery);
   const coordinates = {
-    ...coordinatesFromText(url.pathname),
-    ...coordinatesFromText(url.search),
+    ...queryCoordinates,
+    ...coordinatesFromPlaceData(url),
   };
+  const text = Object.keys(queryCoordinates).length > 0
+    ? textFromPath
+    : textFromQuery ?? textFromPath;
 
   return {
     mapUrl,

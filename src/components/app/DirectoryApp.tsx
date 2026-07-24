@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import { matchesDirectoryFilters, type DirectoryFilters } from '../../domain/directory';
 import { resolveImageSource, type FirestorePlace } from '../../domain/firestore-model';
 import { toJournalEntries, type JournalEntry } from '../../domain/journal';
-import { toMapPlace } from '../../domain/map';
+import { toMapPlace, type MapPlace } from '../../domain/map';
 import { sortPlaceCards, toPlaceCard, type SortMode } from '../../domain/places';
 import { placeDetailUrl, type DirectoryView } from '../../domain/urls';
 import { loadPublicPlaces } from '../../data/source';
 import { responsiveImageSources } from '../../media/image-delivery';
-import type { MapController } from '../../scripts/map-view';
+import type { MapController, MapLocationState } from '../../scripts/map-view';
 import { LoadState, ScoreBadge, StatusChip } from './PlaceBits';
 import { MobilePrimaryNav, QuickAddSheet } from './MobileShell';
 
@@ -38,21 +38,114 @@ function directorySearch(filters: DirectoryFilters, sort: SortMode, view: Direct
   return params.toString();
 }
 
-function DirectoryMap({ places, visibleIds }: { places: ReturnType<typeof toMapPlace>[]; visibleIds: string[] }) {
+const mapStatusLabels: Record<MapPlace['status'], string> = {
+  visited: 'Visited',
+  'want-to-visit': 'Want to visit',
+  unavailable: 'Unavailable',
+};
+
+const locationMessages: Record<MapLocationState, string> = {
+  loading: 'Finding your location…',
+  success: 'You are on the map.',
+  denied: 'Location permission is blocked. You can still browse every ramen place.',
+  unavailable: 'Your location is unavailable right now. Try again in a moment.',
+  timeout: 'Location is taking too long. Try again.',
+  unsupported: 'This browser cannot share your location.',
+};
+
+function MapPlaceSheet({ place, onClose }: { place: MapPlace; onClose: () => void }) {
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => heading.current?.focus(), [place.id]);
+
+  return (
+    <article class="map-place-sheet" data-map-place-sheet aria-labelledby={`map-place-${place.id}-title`}>
+      <button class="map-place-sheet__close" type="button" aria-label={`Close ${place.name}`} onClick={onClose}>×</button>
+      <div>
+        <p>{place.city} · {mapStatusLabels[place.status]} · {place.priceRange}</p>
+        <h3 id={`map-place-${place.id}-title`} ref={heading} tabIndex={-1}>{place.name}</h3>
+      </div>
+      <div class="map-place-sheet__score">
+        <strong>{place.score === null ? '—' : place.score.toFixed(1)}</strong>
+        <span>{place.score === null ? 'Not rated' : 'Personal score'}</span>
+      </div>
+      <div class="map-place-sheet__actions">
+        <a class="primary" href={place.detailUrl}>View {place.name}</a>
+        <a href={place.mapUrl} target="_blank" rel="noreferrer">Directions ↗</a>
+      </div>
+    </article>
+  );
+}
+
+function DirectoryMap({ places, visibleIds }: { places: MapPlace[]; visibleIds: string[] }) {
   const element = useRef<HTMLDivElement>(null);
   const controller = useRef<MapController>();
+  const visibleIdsRef = useRef(visibleIds);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [status, setStatus] = useState('');
+  const [locating, setLocating] = useState(false);
+  const [mapReady, setMapReady] = useState(false);
+  const selected = places.find(({ id }) => id === selectedId) ?? null;
+  visibleIdsRef.current = visibleIds;
+
   useEffect(() => {
     let active = true;
+    setMapReady(false);
     void import('../../scripts/map-view').then(({ initializeDirectoryMap }) => {
       if (!active || !element.current) return;
-      controller.current = initializeDirectoryMap(places, element.current);
-      controller.current.sync(visibleIds);
+      controller.current = initializeDirectoryMap(places, element.current, {
+        onLocationState: (state) => {
+          setLocating(state === 'loading');
+          setStatus(locationMessages[state]);
+        },
+        onSelect: setSelectedId,
+        onStatus: (message) => setStatus((current) => current || message),
+      });
+      controller.current.sync(visibleIdsRef.current);
       controller.current.resize();
+      setMapReady(true);
+    }).catch(() => {
+      if (!active) return;
+      setMapReady(false);
+      setStatus('The map could not load. Your ramen list is still available.');
     });
     return () => { active = false; controller.current?.destroy(); controller.current = undefined; };
   }, [places]);
-  useEffect(() => controller.current?.sync(visibleIds), [visibleIds]);
-  return <div class="directory-map-wrap"><p data-map-status aria-live="polite"></p><div ref={element} data-directory-map class="directory-map" aria-label="Ramen places map" role="region" /></div>;
+  useEffect(() => {
+    controller.current?.sync(visibleIds);
+    if (selectedId && !visibleIds.includes(selectedId)) setSelectedId(null);
+  }, [selectedId, visibleIds]);
+
+  const clearSelection = () => {
+    const previousId = selectedId;
+    controller.current?.select(null);
+    setSelectedId(null);
+    if (previousId) requestAnimationFrame(() => controller.current?.focusMarker(previousId));
+  };
+
+  return (
+    <div class={`directory-map-shell${selected ? ' has-selection' : ''}`}>
+      <div class="directory-map-wrap">
+        <div ref={element} data-directory-map class="directory-map" aria-label="Ramen places map" role="region" />
+        <div class="map-floating-controls" aria-label="Map camera controls">
+          <button type="button" aria-label="Show all places" title="Show all places" disabled={!mapReady} onClick={() => controller.current?.fitAll()}>
+            <span aria-hidden="true">◎</span>
+          </button>
+          <button
+            type="button"
+            aria-label="Show my location"
+            title="Show my location"
+            class={locating ? 'is-loading' : ''}
+            disabled={!mapReady || locating}
+            onClick={() => controller.current?.locate()}
+          >
+            <span aria-hidden="true">⌖</span>
+          </button>
+        </div>
+        {status && <p class="map-status" data-map-status aria-live="polite">{status}</p>}
+        {selected && <MapPlaceSheet place={selected} onClose={clearSelection} />}
+      </div>
+    </div>
+  );
 }
 
 function PlaceCard({ place }: { place: ReturnType<typeof toPlaceCard> }) {
@@ -128,6 +221,10 @@ export default function DirectoryApp() {
   const search = directorySearch(filters, sort, view);
 
   useEffect(() => { void loadPublicPlaces().then(setPlaces).catch(() => setError('The ramen list could not be loaded. Check your connection and try again.')); }, []);
+  useEffect(() => {
+    document.body.classList.toggle('is-directory-map-view', view === 'map');
+    return () => document.body.classList.remove('is-directory-map-view');
+  }, [view]);
 
   const cards = useMemo(() => places?.map(toPlaceCard) ?? [], [places]);
   const visible = useMemo(() => sortPlaceCards(cards.filter((card) => matchesDirectoryFilters(card, filters)), sort), [cards, filters, sort]);
@@ -189,7 +286,7 @@ export default function DirectoryApp() {
       activeView={view}
       base={base}
       onQuickAdd={() => setQuickAddOpen(true)}
-      showQuickAdd={!filtersOpen}
+      showQuickAdd={!filtersOpen && view !== 'map'}
       search={search}
     />
     {quickAddOpen && <QuickAddSheet base={base} onClose={() => setQuickAddOpen(false)} />}
