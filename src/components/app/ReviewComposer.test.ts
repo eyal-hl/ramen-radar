@@ -51,6 +51,24 @@ describe('ReviewComposer', () => {
     expect(html).toContain('also saves your other place edits');
   });
 
+  it('offers reviewers from other places but excludes reviewers already on this visit', () => {
+    const selectedVisit = visit('dinner', [review('eyal', 'Eyal')]);
+    const html = renderToString(h(ReviewComposer, {
+      placeName: 'Men Tenten',
+      visit: selectedVisit,
+      visits: [
+        visit('other-place-visit', [review('maya', 'Maya'), review('eyal', 'Eyal')]),
+        selectedVisit,
+      ],
+      hasUnsavedPlaceChanges: false,
+      onClose: vi.fn(),
+      onSave: vi.fn().mockResolvedValue(undefined),
+    }));
+
+    expect(html).toContain('>Maya</option>');
+    expect(html).not.toContain('>Eyal</option>');
+  });
+
   it('asks only for a display name when no known reviewer is available', () => {
     const selectedVisit = visit('first-visit', []);
     const html = renderToString(h(ReviewComposer, {

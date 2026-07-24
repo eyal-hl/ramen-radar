@@ -744,12 +744,14 @@ function PlaceEditor({
   initial,
   isNew,
   initialCommand,
+  reviewerVisits,
   onSaved,
   onBack,
 }: {
   initial: FirestorePlace;
   isNew: boolean;
   initialCommand?: EditorCommand;
+  reviewerVisits: Visit[];
   onSaved: (place: FirestorePlace, announce?: boolean) => void;
   onBack: () => void;
 }) {
@@ -988,7 +990,7 @@ function PlaceEditor({
       <ReviewComposer
         placeName={place.name}
         visit={selectedReviewVisit}
-        visits={place.visits}
+        visits={[...reviewerVisits, ...place.visits]}
         hasUnsavedPlaceChanges={hasUnsavedPlaceChanges}
         onSave={saveReview}
         onClose={closeReviewComposer}
@@ -1145,7 +1147,15 @@ export default function ManageApp() {
           </nav>
         </aside>
         <section>
-          {selected ? <PlaceEditor key={selected.id} initial={selected} isNew={isNew} initialCommand={editorCommand} onSaved={saved} onBack={closeEditor} /> : (
+          {selected ? <PlaceEditor
+            key={selected.id}
+            initial={selected}
+            isNew={isNew}
+            initialCommand={editorCommand}
+            reviewerVisits={places.flatMap(({ visits }) => visits)}
+            onSaved={saved}
+            onBack={closeEditor}
+          /> : (
             <div class="manage-empty">
               <p class="eyebrow">Ready</p>
               <h2>Choose a place</h2>
