@@ -1,0 +1,30 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ramen-radar",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": { "enabled": true },
+  // The website, the API and the assistants' entrance share this address. Deploying creates its DNS record and certificate.
+  "routes": [{ "pattern": "ramen.eyalhl.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  // The built website. The Worker answers these paths itself; everything else is a file or the app.
+  "assets": {
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/photos/*", "/place/*", "/mcp", "/authorize", "/oauth/*", "/.well-known/*"]
+  },
+  // See SETUP.md. Not secret. OWNER_EMAILS is a secret, so it isn't listed here.
+  "vars": { "GOOGLE_CLIENT_ID": "856317239306-rcadt34fq7in0fdjd46l48c2iv1k2dt2.apps.googleusercontent.com" },
+  "d1_databases": [{ "binding": "DB", "database_name": "ramen-radar", "database_id": "358ad0df-d170-4ff0-9f32-bec5559cc142", "migrations_dir": "migrations" }],
+  "kv_namespaces": [{ "binding": "OAUTH_KV", "id": "6d27774935f848b39b64e8213d8184d5" }],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "ramen-radar-photos" }],
+  // Requests per minute from one address: in general, and for signing in and connecting assistants.
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "11", "simple": { "limit": 300, "period": 60 } },
+    { "name": "SIGN_IN_LIMIT", "namespace_id": "12", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // Every Sunday night: a full copy of the data into the photo bucket.
+  "triggers": { "crons": ["0 1 * * 1"] }
+}

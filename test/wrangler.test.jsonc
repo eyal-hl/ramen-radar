@@ -1,0 +1,23 @@
+{
+  // For the tests. The same as wrangler.jsonc, without the address and the built website.
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "ramen-radar",
+  "main": "../worker/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "observability": { "enabled": true },
+  "workers_dev": false,
+  "preview_urls": false,
+  // See SETUP.md. Not secret. OWNER_EMAILS is a secret, so it isn't listed here.
+  "vars": { "GOOGLE_CLIENT_ID": "" },
+  "d1_databases": [{ "binding": "DB", "database_name": "ramen-radar", "migrations_dir": "../migrations" }],
+  "kv_namespaces": [{ "binding": "OAUTH_KV" }],
+  "r2_buckets": [{ "binding": "PHOTOS", "bucket_name": "ramen-radar-photos" }],
+  // Requests per minute from one address: in general, and for signing in and connecting assistants.
+  "ratelimits": [
+    { "name": "LIMIT", "namespace_id": "11", "simple": { "limit": 300, "period": 60 } },
+    { "name": "SIGN_IN_LIMIT", "namespace_id": "12", "simple": { "limit": 20, "period": 60 } }
+  ],
+  // Every Sunday night: a full copy of the data into the photo bucket.
+  "triggers": { "crons": ["0 1 * * 1"] }
+}

@@ -1,14 +1,11 @@
 node_modules/
 dist/
-.astro/
-playwright-report/
-test-results/
-coverage/
-preview.*.log
-debug.log
-.worktrees/
+.wrangler/
+.dev.vars
 .env
 .env.*
-!.env.example
-.firebase/
-firebase-debug.log
+coverage/
+*.log
+
+# The old site's data, with people's emails.
+backup/
