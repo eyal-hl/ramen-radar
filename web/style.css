@@ -1059,6 +1059,11 @@ blockquote p {
 .levels button {
   padding: 0.4rem 0.9rem;
 }
+.levels .on.pick-0 {
+  border-color: var(--naruto);
+  background: var(--naruto);
+  color: #fff;
+}
 /* How strongly a place or meal was recommended. */
 .pull {
   display: inline-block;
@@ -1068,6 +1073,10 @@ blockquote p {
   font-size: 0.85rem;
   font-weight: 600;
   background: #dfe4f6;
+}
+.pull-0 {
+  background: var(--naruto);
+  color: #fff;
 }
 .pull-3 {
   background: #ffe39a;

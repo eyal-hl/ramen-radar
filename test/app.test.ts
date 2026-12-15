@@ -123,6 +123,10 @@ describe('places, visits and reviews', () => {
     await act(dan, 'update_place', { place: r.body.place, recommendation: null })
     expect((await place(r.body.place)).recommendation).toBe(null)
     expect((await act(dan, 'add_place', { name: 'Too Keen', recommendation: 5 })).status).toBe(400)
+    const avoid = await act(dan, 'add_place', { name: 'Skip This Ramen', recommendation: 0 })
+    expect((await place(avoid.body.place)).recommendation).toBe(0)
+    const all = (await act(dan, 'list_places', { visited: false })).body
+    expect(all.at(-1)).toMatchObject({ name: 'Skip This Ramen', recommendation: 'Avoid' })
   })
   it('lists what to order, strongest recommendation first', async () => {
     const r = await act(dan, 'add_place', {

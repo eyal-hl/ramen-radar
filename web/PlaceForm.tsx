@@ -127,10 +127,10 @@ export function PlaceForm({ place }: { place?: Place }) {
             <span id="recommendation">How strongly was it recommended?</span>
             <div className="prices levels" role="group" aria-labelledby="recommendation">
               {RECOMMENDATION.map((text, i) => (
-                <button type="button" key={text} className={recommendation === i + 1 ? 'on' : ''} aria-pressed={recommendation === i + 1} onClick={() => setRecommendation(recommendation === i + 1 ? null : i + 1)}>{text}</button>
+                <button type="button" key={text} className={recommendation === i ? `on pick-${i}` : `pick-${i}`} aria-pressed={recommendation === i} onClick={() => setRecommendation(recommendation === i ? null : i)}>{text}</button>
               ))}
             </div>
-            <small className="hint">Places you haven’t tried yet are listed with the strongest first.</small>
+            <small className="hint">Places you haven’t tried yet are listed with the strongest first, and ones to avoid last.</small>
           </div>
 
           <div className="field">

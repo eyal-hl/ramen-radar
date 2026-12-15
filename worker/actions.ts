@@ -2,7 +2,7 @@
 // assistants through MCP, so whatever one can do, so can the other.
 import { z } from 'zod'
 import { CATEGORIES, type Category, type Scores } from '../shared/score'
-import { MEAL_RECOMMENDATION, RECOMMENDATION, type Activity, type Person, type Place } from '../shared/types'
+import { MEAL_RECOMMENDATION, byRecommendation, recommendationLabel, type Activity, type Person, type Place } from '../shared/types'
 import { cutAccess } from './auth'
 import { AppError, emailKey, isAppOwner, newId, now, today, type Ctx, type User } from './core'
 import { findPlace, sameCity } from './lookup'
@@ -156,10 +156,10 @@ const placeDetails = {
   recommendation: z
     .number()
     .int()
-    .min(1)
+    .min(0)
     .max(4)
     .nullish()
-    .describe('How strongly it was recommended: 1 heard of it, 2 recommended, 3 highly recommended, 4 must go. Orders the places still to try.'),
+    .describe('How strongly it was recommended: 0 avoid, 1 heard of it, 2 recommended, 3 highly recommended, 4 must go. Orders the places still to try; null when nobody said.'),
   meals: z
     .array(
       z.object({
@@ -282,7 +282,7 @@ const summary = (p: Place) => ({
   score: p.score === null ? null : Number(p.score.toFixed(1)),
   visits: p.visits.length,
   last_visit: p.visits[0]?.date ?? null,
-  recommendation: p.recommendation ? RECOMMENDATION[p.recommendation - 1] : null,
+  recommendation: recommendationLabel(p.recommendation),
   what_to_order: p.meals.map((m) => `${m.name} (${MEAL_RECOMMENDATION[m.recommendation - 1].toLowerCase()})`),
   styles: p.styles,
   tags: p.tags,
@@ -317,7 +317,7 @@ export const actions: Action[] = [
           (x, y) =>
             (x.rank ?? 1e9) - (y.rank ?? 1e9) ||
             Number(x.closed) - Number(y.closed) ||
-            (y.recommendation ?? 0) - (x.recommendation ?? 0),
+            byRecommendation(x, y),
         )
         .map(summary)
     },

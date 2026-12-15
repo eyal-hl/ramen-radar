@@ -1,7 +1,11 @@
 import type { Scores } from './score'
 
-/** What each recommendation level means, from 1 to 4. */
-export const RECOMMENDATION = ['Heard of it', 'Recommended', 'Highly recommended', 'Must go'] as const
+/** What each place recommendation level means: 0 is avoid, 4 is must go. */
+export const RECOMMENDATION = ['Avoid', 'Heard of it', 'Recommended', 'Highly recommended', 'Must go'] as const
+export const recommendationLabel = (n: number | null) => (n === null ? null : RECOMMENDATION[n])
+/** Strongest first; places nobody rated sit just above the ones to avoid. */
+export const byRecommendation = (a: { recommendation: number | null }, b: { recommendation: number | null }) =>
+  (b.recommendation ?? 0.5) - (a.recommendation ?? 0.5)
 /** The same scale for a meal at a place. */
 export const MEAL_RECOMMENDATION = ['Worth a try', 'Recommended', 'Highly recommended', 'Must order'] as const
 
@@ -60,7 +64,7 @@ export interface Place {
   phone: string | null
   hours: string | null
   price: number | null
-  /** How strongly it was recommended, 1 to 4. See RECOMMENDATION. */
+  /** How strongly it was recommended, 0 (avoid) to 4 (must go). See RECOMMENDATION. */
   recommendation: number | null
   /** Meals worth ordering, strongest recommendation first. */
   meals: Meal[]
