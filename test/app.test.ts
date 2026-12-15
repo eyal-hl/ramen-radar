@@ -124,6 +124,24 @@ describe('places, visits and reviews', () => {
     expect((await place(r.body.place)).recommendation).toBe(null)
     expect((await act(dan, 'add_place', { name: 'Too Keen', recommendation: 5 })).status).toBe(400)
   })
+  it('lists what to order, strongest recommendation first', async () => {
+    const r = await act(dan, 'add_place', {
+      name: 'Meal Test Ramen',
+      meals: [
+        { name: 'Gyoza', recommendation: 1 },
+        { name: 'Black garlic tonkotsu', recommendation: 4, price: 68, notes: 'Extra egg' },
+        { name: 'Shoyu' },
+      ],
+    })
+    expect(r.status).toBe(200)
+    expect((await place(r.body.place)).meals).toEqual([
+      { name: 'Black garlic tonkotsu', recommendation: 4, price: 68, notes: 'Extra egg' },
+      { name: 'Shoyu', recommendation: 2 },
+      { name: 'Gyoza', recommendation: 1 },
+    ])
+    const listed = (await act(dan, 'list_places', { search: 'garlic' })).body
+    expect(listed[0].what_to_order[0]).toBe('Black garlic tonkotsu (must order)')
+  })
   it('refuses links that could run scripts', async () => {
     expect((await act(dan, 'add_place', { name: 'Bad', website: 'javascript:alert(1)' })).status).toBe(400)
   })

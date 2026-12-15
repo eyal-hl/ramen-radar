@@ -1,6 +1,6 @@
 import { Suspense, lazy, useState } from 'react'
 import { Link, useLocation } from 'wouter'
-import { RECOMMENDATION, type Found, type Place } from '../shared/types'
+import { MEAL_RECOMMENDATION, RECOMMENDATION, type Found, type Meal, type Place } from '../shared/types'
 import { ask, reload, say } from './data'
 import { Field, useSaving, useTitle } from './ui'
 
@@ -25,6 +25,7 @@ export function PlaceForm({ place }: { place?: Place }) {
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(place?.lat && place.lng ? { lat: place.lat, lng: place.lng } : null)
   const [price, setPrice] = useState(place?.price ?? null)
   const [recommendation, setRecommendation] = useState(place?.recommendation ?? null)
+  const [meals, setMeals] = useState<Meal[]>(place?.meals ?? [])
   const [closed, setClosed] = useState(place?.closed ?? false)
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<Found[] | null>(null)
@@ -60,7 +61,9 @@ export function PlaceForm({ place }: { place?: Place }) {
       const details = {
         ...Object.fromEntries(TEXTS.map((k) => [k, f[k]])),
         ...Object.fromEntries(LISTS.map((k) => [k, list(f[k])])),
-        price, recommendation, lat: pin?.lat ?? null, lng: pin?.lng ?? null,
+        price, recommendation,
+        meals: meals.filter((m) => m.name.trim()).map((m) => ({ ...m, notes: m.notes?.trim() || undefined })),
+        lat: pin?.lat ?? null, lng: pin?.lng ?? null,
       }
       const { place: id } = place
         ? await ask('update_place', { place: place.id, ...details, closed })
@@ -128,6 +131,33 @@ export function PlaceForm({ place }: { place?: Place }) {
               ))}
             </div>
             <small className="hint">Places you haven’t tried yet are listed with the strongest first.</small>
+          </div>
+
+          <div className="field">
+            <span>What to order</span>
+            {meals.map((m, i) => {
+              const edit = (part: Partial<Meal>) => setMeals(meals.map((x, k) => (k === i ? { ...x, ...part } : x)))
+              return (
+                <div className="meal" key={i}>
+                  <input className="meal-name" dir="auto" aria-label={`Meal ${i + 1}`} placeholder="Meal" value={m.name} autoFocus={!m.name} onChange={(e) => edit({ name: e.target.value })} />
+                  <select className="meal-level" aria-label={`How strongly meal ${i + 1} is recommended`} value={m.recommendation} onChange={(e) => edit({ recommendation: Number(e.target.value) })}>
+                    {MEAL_RECOMMENDATION.map((text, k) => <option key={text} value={k + 1}>{text}</option>).reverse()}
+                  </select>
+                  <label className="price-input meal-price">
+                    <span aria-hidden="true">₪</span>
+                    <input
+                      type="number" inputMode="decimal" min="0" step="any" aria-label={`Price of meal ${i + 1}, in shekels`} placeholder="Price"
+                      value={m.price ?? ''}
+                      onChange={(e) => edit({ price: e.target.value === '' || Number.isNaN(e.target.valueAsNumber) ? undefined : e.target.valueAsNumber })}
+                    />
+                  </label>
+                  <input className="meal-notes" dir="auto" aria-label={`Notes on meal ${i + 1}`} placeholder="Tip, like extra spicy" value={m.notes ?? ''} onChange={(e) => edit({ notes: e.target.value })} />
+                  <button type="button" className="text meal-remove" aria-label={`Remove meal ${i + 1}`} onClick={() => setMeals(meals.filter((_, k) => k !== i))}>Remove</button>
+                </div>
+              )
+            })}
+            <div><button type="button" className="button quiet" onClick={() => setMeals([...meals, { name: '', recommendation: 2 }])}>Add a meal</button></div>
+            <small className="hint">The place page lists them with the strongest recommendation first.</small>
           </div>
 
           <details className="more" open={!!place}>

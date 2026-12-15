@@ -13,7 +13,7 @@ export function byPerson(p: Place) {
 }
 
 export const matches = (p: Place, query: string) => {
-  const text = [p.name, p.alternateName, p.address, p.city, p.description, ...p.styles, ...p.tags, ...p.dietary].join(' ').toLowerCase()
+  const text = [p.name, p.alternateName, p.address, p.city, p.description, ...p.styles, ...p.tags, ...p.dietary, ...p.meals.map((m) => m.name)].join(' ').toLowerCase()
   return query.toLowerCase().split(/\s+/).every((word) => text.includes(word))
 }
 

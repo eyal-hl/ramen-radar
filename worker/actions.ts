@@ -2,7 +2,7 @@
 // assistants through MCP, so whatever one can do, so can the other.
 import { z } from 'zod'
 import { CATEGORIES, type Category, type Scores } from '../shared/score'
-import { RECOMMENDATION, type Activity, type Person, type Place } from '../shared/types'
+import { MEAL_RECOMMENDATION, RECOMMENDATION, type Activity, type Person, type Place } from '../shared/types'
 import { cutAccess } from './auth'
 import { AppError, emailKey, isAppOwner, newId, now, today, type Ctx, type User } from './core'
 import { findPlace, sameCity } from './lookup'
@@ -160,6 +160,24 @@ const placeDetails = {
     .max(4)
     .nullish()
     .describe('How strongly it was recommended: 1 heard of it, 2 recommended, 3 highly recommended, 4 must go. Orders the places still to try.'),
+  meals: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1, 'Give the meal a name.').max(120),
+        recommendation: z
+          .number()
+          .int()
+          .min(1)
+          .max(4)
+          .default(2)
+          .describe('1 worth a try, 2 recommended, 3 highly recommended, 4 must order.'),
+        notes: z.string().trim().max(300).optional().describe('Such as "ask for extra spicy".'),
+        price: z.number().min(0).max(5000).transform((n) => Math.round(n * 100) / 100).optional().describe('In shekels (₪).'),
+      }),
+    )
+    .max(30)
+    .optional()
+    .describe('Meals worth ordering here, each with how strongly it is recommended. Replaces the list, so send every meal.'),
   styles: list.describe('Ramen styles, such as tonkotsu or shoyu. Replaces the list.'),
   dietary: list.describe('Such as vegetarian, vegan, kosher. Replaces the list.'),
   tags: list.describe('Anything else worth searching by. Replaces the list.'),
@@ -182,6 +200,7 @@ const placeColumns = (a: Details) => ({
   hours: a.hours,
   price: a.price,
   recommendation: a.recommendation,
+  meals: a.meals && JSON.stringify(a.meals),
   styles: a.styles && JSON.stringify(a.styles),
   dietary: a.dietary && JSON.stringify(a.dietary),
   tags: a.tags && JSON.stringify(a.tags),
@@ -264,6 +283,7 @@ const summary = (p: Place) => ({
   visits: p.visits.length,
   last_visit: p.visits[0]?.date ?? null,
   recommendation: p.recommendation ? RECOMMENDATION[p.recommendation - 1] : null,
+  what_to_order: p.meals.map((m) => `${m.name} (${MEAL_RECOMMENDATION[m.recommendation - 1].toLowerCase()})`),
   styles: p.styles,
   tags: p.tags,
   closed: p.closed,
@@ -287,7 +307,9 @@ export const actions: Action[] = [
     run: async (ctx, a) => {
       const q = a.search?.trim().toLowerCase()
       const words = (p: Place) =>
-        [p.name, p.alternateName, p.address, p.city, p.description, ...p.styles, ...p.tags, ...p.dietary].join(' ').toLowerCase()
+        [p.name, p.alternateName, p.address, p.city, p.description, ...p.styles, ...p.tags, ...p.dietary, ...p.meals.map((m) => m.name)]
+          .join(' ')
+          .toLowerCase()
       return (await loadPlaces(ctx.db))
         .filter((p) => a.visited === undefined || p.visits.length > 0 === a.visited)
         .filter((p) => !q || words(p).includes(q))

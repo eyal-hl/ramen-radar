@@ -2,6 +2,18 @@ import type { Scores } from './score'
 
 /** What each recommendation level means, from 1 to 4. */
 export const RECOMMENDATION = ['Heard of it', 'Recommended', 'Highly recommended', 'Must go'] as const
+/** The same scale for a meal at a place. */
+export const MEAL_RECOMMENDATION = ['Worth a try', 'Recommended', 'Highly recommended', 'Must order'] as const
+
+/** A meal worth ordering at a place. */
+export interface Meal {
+  name: string
+  /** 1 to 4. See MEAL_RECOMMENDATION. */
+  recommendation: number
+  notes?: string
+  /** What it costs, in shekels. */
+  price?: number
+}
 
 export interface Photo {
   id: string
@@ -50,6 +62,8 @@ export interface Place {
   price: number | null
   /** How strongly it was recommended, 1 to 4. See RECOMMENDATION. */
   recommendation: number | null
+  /** Meals worth ordering, strongest recommendation first. */
+  meals: Meal[]
   styles: string[]
   dietary: string[]
   tags: string[]

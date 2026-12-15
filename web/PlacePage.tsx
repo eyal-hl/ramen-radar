@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { CATEGORIES, mean, perCategory } from '../shared/score'
-import { RECOMMENDATION, type Place, type Site } from '../shared/types'
+import { MEAL_RECOMMENDATION, RECOMMENDATION, type Place, type Site } from '../shared/types'
 import { BOWL_KEY, Bowl } from './Bowl'
-import { complain, count, mapsLink, oneDecimal, paidRange, reload, remove, say, showDate } from './data'
+import { complain, count, mapsLink, oneDecimal, paidRange, reload, remove, say, shekels, showDate } from './data'
 import { PersonScore, Photos, usePersonMark, useTitle } from './ui'
 import { uploadAll } from './upload'
 import { byPerson } from './Home'
@@ -113,6 +113,21 @@ export function PlacePage({ place: p, site }: { place: Place; site: Site }) {
 
       <div className="page place">
         <div className="place-main">
+          {p.meals.length > 0 && (
+            <section>
+              <h2>What to order</h2>
+              <ol className="meals">
+                {p.meals.map((m, i) => (
+                  <li key={i}>
+                    <span className={`pull pull-${m.recommendation}`}>{MEAL_RECOMMENDATION[m.recommendation - 1]}</span>
+                    <b dir="auto">{m.name}</b>
+                    {m.price !== undefined && <bdi className="price">{shekels(m.price)}</bdi>}
+                    {m.notes && <span className="tip" dir="auto">{m.notes}</span>}
+                  </li>
+                ))}
+              </ol>
+            </section>
+          )}
           <Scores place={p} />
           {p.visits.length > 0 && (
             <section>

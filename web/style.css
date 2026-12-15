@@ -1059,9 +1059,9 @@ blockquote p {
 .levels button {
   padding: 0.4rem 0.9rem;
 }
-/* How strongly a place still to try was recommended. */
-.wishes .pull {
-  display: table;
+/* How strongly a place or meal was recommended. */
+.pull {
+  display: inline-block;
   margin-top: 0.35rem;
   padding: 0.1rem 0.6rem;
   border-radius: 99px;
@@ -1069,12 +1069,57 @@ blockquote p {
   font-weight: 600;
   background: #dfe4f6;
 }
-.wishes .pull-3 {
+.pull-3 {
   background: #ffe39a;
 }
-.wishes .pull-4 {
+.pull-4 {
   background: var(--yolk);
 }
+.wishes .pull {
+  display: table;
+}
+
+/* What to order, strongest first. */
+.meals {
+  display: grid;
+  gap: 0.2rem;
+  padding: 0;
+  list-style: none;
+}
+.meals li {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.2rem 1rem;
+  padding: 0.7rem 0;
+  border-bottom: 1px solid #d7dcef;
+}
+.meals .pull {
+  margin-top: 0;
+  justify-self: start;
+}
+.meals b {
+  font-size: 1.15rem;
+}
+.meals .price {
+  font-variant-numeric: tabular-nums;
+}
+.meals .tip {
+  grid-column: 2 / -1;
+  color: var(--soft);
+}
+.meal {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12.75rem 6.5rem;
+  grid-template-areas: 'name level price' 'notes notes remove';
+  gap: 0.5rem;
+  margin-bottom: 0.9rem;
+}
+.meal-name { grid-area: name; }
+.meal-level { grid-area: level; }
+.meal-price { grid-area: price; }
+.meal-notes { grid-area: notes; }
+.meal-remove { grid-area: remove; justify-self: start; }
 
 /* ---------- map ---------- */
 
@@ -1331,6 +1376,17 @@ blockquote p {
   }
   .scores th {
     width: 7.2rem;
+  }
+  .meal {
+    grid-template-columns: minmax(0, 1fr) 6.5rem;
+    grid-template-areas: 'name name' 'level price' 'notes remove';
+  }
+  .meals li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .meals .pull,
+  .meals .tip {
+    grid-column: 1 / -1;
   }
   /* Name and price on one line, then the notes and Remove. */
   .dish {
