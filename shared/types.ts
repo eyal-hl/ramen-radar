@@ -1,5 +1,8 @@
 import type { Scores } from './score'
 
+/** What each recommendation level means, from 1 to 4. */
+export const RECOMMENDATION = ['Heard of it', 'Recommended', 'Highly recommended', 'Must go'] as const
+
 export interface Photo {
   id: string
   caption: string | null
@@ -8,6 +11,8 @@ export interface Photo {
 export interface Dish {
   name: string
   notes?: string
+  /** What it cost, in shekels. */
+  price?: number
 }
 export interface Review {
   personId: string
@@ -43,6 +48,8 @@ export interface Place {
   phone: string | null
   hours: string | null
   price: number | null
+  /** How strongly it was recommended, 1 to 4. See RECOMMENDATION. */
+  recommendation: number | null
   styles: string[]
   dietary: string[]
   tags: string[]

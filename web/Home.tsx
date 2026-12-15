@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'wouter'
 import { overall } from '../shared/score'
-import type { Place, Site } from '../shared/types'
+import { RECOMMENDATION, type Place, type Site } from '../shared/types'
 import { Bowl } from './Bowl'
 import { count, oneDecimal, photoUrl, showDate } from './data'
 import { PersonScore, useTitle } from './ui'
@@ -30,7 +30,10 @@ export function Home({ site }: { site: Site }) {
   const best = site.places.find((p) => p.rank === 1)
   const found = site.places.filter((p) => matches(p, query))
   const visited = found.filter((p) => p.visits.length).sort(ORDERS[order].sort)
-  const wishes = found.filter((p) => !p.visits.length)
+  // Open places first, then the most strongly recommended, then the newest added.
+  const wishes = found
+    .filter((p) => !p.visits.length)
+    .sort((a, b) => Number(a.closed) - Number(b.closed) || (b.recommendation ?? 0) - (a.recommendation ?? 0))
 
   return (
     <main>
@@ -96,6 +99,7 @@ export function Home({ site }: { site: Site }) {
                     {p.coverId ? <img src={photoUrl(p.coverId)} alt="" loading="lazy" /> : <span className="no-photo"><Bowl scores={{}} /></span>}
                     <strong><bdi>{p.name}</bdi></strong>
                     <span>{p.closed ? 'Closed for good' : p.city}</span>
+                    {!p.closed && p.recommendation && <span className={`pull pull-${p.recommendation}`}>{RECOMMENDATION[p.recommendation - 1]}</span>}
                   </Link>
                 </li>
               ))}

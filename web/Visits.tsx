@@ -2,7 +2,7 @@ import { Link } from 'wouter'
 import type { Place, Site, Visit } from '../shared/types'
 import { perCategory } from '../shared/score'
 import { Bowl } from './Bowl'
-import { oneDecimal, showDate } from './data'
+import { oneDecimal, shekels, showDate } from './data'
 import { PersonScore, Photos, useTitle } from './ui'
 
 const HEBREW = /[\u0590-\u05ff]/
@@ -19,7 +19,7 @@ export function VisitStory({ visit: v, place, editable }: { visit: Visit; place:
         {v.dishes.length > 0 && (
           <ul className="dishes">
             {v.dishes.map((d, i) => (
-              <li key={i} dir="auto"><b>{d.name}</b>{d.notes && <span>{d.notes}</span>}</li>
+              <li key={i} dir="auto"><b>{d.name}</b>{d.price !== undefined && <> <bdi className="price">{shekels(d.price)}</bdi></>}{d.notes && <span>{d.notes}</span>}</li>
             ))}
           </ul>
         )}

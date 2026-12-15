@@ -115,6 +115,15 @@ describe('places, visits and reviews', () => {
     const hebrew = await act(dan, 'add_place', { name: 'מן טן טן' })
     expect((await place(hebrew.body.place)).name).toBe('מן טן טן')
   })
+  it('keeps how strongly a place was recommended', async () => {
+    const r = await act(dan, 'add_place', { name: 'Must Go Ramen', city: 'Tel Aviv', recommendation: 4 })
+    expect((await place(r.body.place)).recommendation).toBe(4)
+    const wishes = (await act(dan, 'list_places', { visited: false })).body
+    expect(wishes[0]).toMatchObject({ name: 'Must Go Ramen', recommendation: 'Must go' })
+    await act(dan, 'update_place', { place: r.body.place, recommendation: null })
+    expect((await place(r.body.place)).recommendation).toBe(null)
+    expect((await act(dan, 'add_place', { name: 'Too Keen', recommendation: 5 })).status).toBe(400)
+  })
   it('refuses links that could run scripts', async () => {
     expect((await act(dan, 'add_place', { name: 'Bad', website: 'javascript:alert(1)' })).status).toBe(400)
   })
@@ -132,6 +141,13 @@ describe('places, visits and reviews', () => {
     expect(p.score).toBe(4.75)
     expect(p.scores).toEqual({ broth: 6, noodles: 5 })
     expect(p.rank).toBe(1)
+  })
+  it('keeps a price for each dish', async () => {
+    const r = await act(dan, 'update_visit', { visit, dishes: [{ name: 'Shoyu', price: 58 }, { name: 'Tantanmen', price: 64.499 }, { name: 'Gyoza' }] })
+    expect(r.status).toBe(200)
+    const v = (await place('torii-asian-kitchen')).visits[0]
+    expect(v.dishes).toEqual([{ name: 'Shoyu', price: 58 }, { name: 'Tantanmen', price: 64.5 }, { name: 'Gyoza' }])
+    expect((await act(dan, 'update_visit', { visit, dishes: [{ name: 'Shoyu', price: -3 }] })).status).toBe(400)
   })
   it('replaces a review instead of adding a second one', async () => {
     await act(dan, 'save_review', { visit, scores: { broth: 4 } })

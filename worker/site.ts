@@ -35,7 +35,7 @@ export async function loadPlaces(db: D1Database): Promise<Place[]> {
       id: p.id, name: p.name, alternateName: p.alternate_name, description: p.description,
       address: p.address, city: p.city, lat: p.lat, lng: p.lng, mapUrl: p.map_url,
       website: p.website, menuUrl: p.menu_url, reservationsUrl: p.reservations_url, phone: p.phone, hours: p.hours,
-      price: p.price, styles: JSON.parse(p.styles), dietary: JSON.parse(p.dietary), tags: JSON.parse(p.tags),
+      price: p.price, recommendation: p.recommendation ?? null, styles: JSON.parse(p.styles), dietary: JSON.parse(p.dietary), tags: JSON.parse(p.tags),
       closed: !!p.closed, addedOn: p.created_at.slice(0, 10),
       coverId: shown.find((f) => f.id === p.cover_photo_id)?.id ?? shown[0]?.id ?? null,
       photos: own, visits: placeVisits, score: overall(everyReview), scores: perCategory(everyReview), rank: null,

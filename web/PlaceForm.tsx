@@ -1,6 +1,6 @@
 import { Suspense, lazy, useState } from 'react'
 import { Link, useLocation } from 'wouter'
-import type { Found, Place } from '../shared/types'
+import { RECOMMENDATION, type Found, type Place } from '../shared/types'
 import { ask, reload, say } from './data'
 import { Field, useSaving, useTitle } from './ui'
 
@@ -24,6 +24,7 @@ export function PlaceForm({ place }: { place?: Place }) {
   const [f, setF] = useState(() => toFields(place))
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(place?.lat && place.lng ? { lat: place.lat, lng: place.lng } : null)
   const [price, setPrice] = useState(place?.price ?? null)
+  const [recommendation, setRecommendation] = useState(place?.recommendation ?? null)
   const [closed, setClosed] = useState(place?.closed ?? false)
   const [query, setQuery] = useState('')
   const [found, setFound] = useState<Found[] | null>(null)
@@ -59,7 +60,7 @@ export function PlaceForm({ place }: { place?: Place }) {
       const details = {
         ...Object.fromEntries(TEXTS.map((k) => [k, f[k]])),
         ...Object.fromEntries(LISTS.map((k) => [k, list(f[k])])),
-        price, lat: pin?.lat ?? null, lng: pin?.lng ?? null,
+        price, recommendation, lat: pin?.lat ?? null, lng: pin?.lng ?? null,
       }
       const { place: id } = place
         ? await ask('update_place', { place: place.id, ...details, closed })
@@ -117,6 +118,16 @@ export function PlaceForm({ place }: { place?: Place }) {
             <span>Where it is</span>
             <Suspense fallback={<div className="pin-map" />}><PinMap pin={pin} onMove={setPin} /></Suspense>
             <small>{pin ? 'Check the pin. Drag it, or tap the map to move it.' : 'We couldn’t tell the exact spot. Tap the map to put a pin.'}</small>
+          </div>
+
+          <div className="field">
+            <span id="recommendation">How strongly was it recommended?</span>
+            <div className="prices levels" role="group" aria-labelledby="recommendation">
+              {RECOMMENDATION.map((text, i) => (
+                <button type="button" key={text} className={recommendation === i + 1 ? 'on' : ''} aria-pressed={recommendation === i + 1} onClick={() => setRecommendation(recommendation === i + 1 ? null : i + 1)}>{text}</button>
+              ))}
+            </div>
+            <small className="hint">Places you haven’t tried yet are listed with the strongest first.</small>
           </div>
 
           <details className="more" open={!!place}>

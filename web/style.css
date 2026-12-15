@@ -633,7 +633,7 @@ dialog .button.danger {
   display: block;
   font: 700 1.9rem/1 var(--sign);
 }
-.wishes a > span:last-child {
+.wishes a > span:not(.pull) {
   color: var(--soft);
 }
 .nothing {
@@ -986,9 +986,26 @@ blockquote p {
 }
 .dish {
   display: grid;
-  grid-template-columns: 1fr 1.4fr auto;
+  grid-template-columns: minmax(0, 1fr) 6.5rem minmax(0, 1.4fr) auto;
   gap: 0.5rem;
   margin-bottom: 0.6rem;
+}
+.price-input {
+  position: relative;
+}
+.price-input span {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+.price-input input {
+  width: 100%;
+  padding-inline-start: 1.7rem;
+}
+.dishes .price {
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---------- adding a place ---------- */
@@ -1034,6 +1051,28 @@ blockquote p {
 }
 .prices .on {
   border-color: var(--yolk);
+  background: var(--yolk);
+}
+.levels {
+  flex-wrap: wrap;
+}
+.levels button {
+  padding: 0.4rem 0.9rem;
+}
+/* How strongly a place still to try was recommended. */
+.wishes .pull {
+  display: table;
+  margin-top: 0.35rem;
+  padding: 0.1rem 0.6rem;
+  border-radius: 99px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: #dfe4f6;
+}
+.wishes .pull-3 {
+  background: #ffe39a;
+}
+.wishes .pull-4 {
   background: var(--yolk);
 }
 
@@ -1293,11 +1332,9 @@ blockquote p {
   .scores th {
     width: 7.2rem;
   }
+  /* Name and price on one line, then the notes and Remove. */
   .dish {
-    grid-template-columns: 1fr auto;
-  }
-  .dish input:nth-child(2) {
-    grid-row: 2;
+    grid-template-columns: minmax(0, 1fr) 6.5rem;
   }
   .pair {
     grid-template-columns: minmax(0, 1fr);

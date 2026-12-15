@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'wouter'
 import { CATEGORIES, mean, perCategory } from '../shared/score'
-import type { Place, Site } from '../shared/types'
+import { RECOMMENDATION, type Place, type Site } from '../shared/types'
 import { BOWL_KEY, Bowl } from './Bowl'
-import { complain, count, mapsLink, oneDecimal, reload, remove, say, showDate } from './data'
+import { complain, count, mapsLink, oneDecimal, paidRange, reload, remove, say, showDate } from './data'
 import { PersonScore, Photos, usePersonMark, useTitle } from './ui'
 import { uploadAll } from './upload'
 import { byPerson } from './Home'
@@ -69,6 +69,8 @@ export function PlacePage({ place: p, site }: { place: Place; site: Site }) {
   const address = [p.address, p.city].filter(Boolean).join(', ')
   const facts: [string, string][] = [
     ['Price', p.price ? '₪'.repeat(p.price) : ''],
+    ['Recommended', p.recommendation ? RECOMMENDATION[p.recommendation - 1] : ''],
+    ['What we paid', paidRange(p)],
     ['Open', p.hours ?? ''],
     ['Ramen', p.styles.join(', ')],
     ['Diet', p.dietary.join(', ')],

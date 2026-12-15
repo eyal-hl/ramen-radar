@@ -140,6 +140,19 @@ export async function remove(type: 'place' | 'visit' | 'photo', id: string, text
 export const oneDecimal = (n: number) => n.toFixed(1)
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 /** Takes a day, or a moment, which is shown as the day it was here. */
+/** 62 becomes ₪62, and 58.5 becomes ₪58.50. */
+export const shekels = (n: number) =>
+  `₪${n.toLocaleString('en', Number.isInteger(n) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+
+/** The cheapest and dearest dish anyone wrote down at a place, like ₪58 to ₪64. */
+export function paidRange(p: Place): string {
+  const prices = p.visits.flatMap((v) => v.dishes.flatMap((d) => (d.price === undefined ? [] : [d.price])))
+  if (!prices.length) return ''
+  const low = Math.min(...prices)
+  const high = Math.max(...prices)
+  return low === high ? shekels(low) : `${shekels(low)} to ${shekels(high)}`
+}
+
 export const showDate = (iso: string) =>
   new Date(iso.length > 10 ? iso : `${iso}T12:00:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
 export const todayHere = () => new Intl.DateTimeFormat('en-CA').format(new Date())

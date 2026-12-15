@@ -84,7 +84,9 @@ export function VisitForm({ place, visit, site }: { place: Place; visit?: Visit;
 
   async function save() {
     const reviews = draft.reviews.filter(filled)
-    const dishes = draft.dishes.filter((d) => d.name.trim()).map((d) => ({ name: d.name, ...(d.notes?.trim() && { notes: d.notes }) }))
+    const dishes = draft.dishes
+      .filter((d) => d.name.trim())
+      .map((d) => ({ name: d.name, ...(d.notes?.trim() && { notes: d.notes }), ...(d.price !== undefined && { price: d.price }) }))
     const about = { date: draft.date, notes: draft.notes, dishes }
     let id = visit?.id
     if (id) {
@@ -161,6 +163,14 @@ export function VisitForm({ place, visit, site }: { place: Place; visit?: Visit;
             return (
               <div className="dish" key={i}>
                 <input dir="auto" aria-label={`Dish ${i + 1}`} placeholder="Dish" value={d.name} autoFocus={!d.name} onChange={(e) => edit({ name: e.target.value })} />
+                <label className="price-input">
+                  <span aria-hidden="true">₪</span>
+                  <input
+                    type="number" inputMode="decimal" min="0" step="any" aria-label={`Price of dish ${i + 1}, in shekels`} placeholder="Price"
+                    value={d.price ?? ''}
+                    onChange={(e) => edit({ price: e.target.value === '' || Number.isNaN(e.target.valueAsNumber) ? undefined : e.target.valueAsNumber })}
+                  />
+                </label>
                 <input dir="auto" aria-label={`Notes on dish ${i + 1}`} placeholder="How it was" value={d.notes ?? ''} onChange={(e) => edit({ notes: e.target.value })} />
                 <button type="button" className="text" aria-label={`Remove dish ${i + 1}`} onClick={() => change({ dishes: draft.dishes.filter((_, k) => k !== i) })}>Remove</button>
               </div>
